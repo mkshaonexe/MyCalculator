@@ -3,7 +3,7 @@
 **Effective Date:** December 29, 2026  
 **Developer:** MK Shaon Labs  
 **App Name:** My Calculator  
-**Package ID:** `com.my.calculator`  
+**Package ID:** `com.mycalculatorai`  
 **Contact:** hi@mkshaon.com
 
 ## Summary
