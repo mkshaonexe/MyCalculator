@@ -2,7 +2,7 @@
 
 ## Basic Info
 - **App name:** `My Calculator`
-- **Package ID (current in code):** `com.my.calculator`
+- **Package ID (current in code):** `com.mycalculatorai`
 - **Version:** `1.0.1` (`versionCode = 2`)
 - **Category:** `Tools`
 - **Free or paid:** `Free`
@@ -50,4 +50,4 @@ Licensed under GPL-3.0. Calculator artwork and display font by Joris Yidong Scho
 
 ## Before Uploading the AAB
 1. Sign the release AAB with your Upload Keystore (`.jks`) — Play Console rejects unsigned AABs.
-2. Confirm in Play Console that `com.my.calculator` (or `com.mycalculator`) is available when creating the app.
+2. Confirm in Play Console that `com.mycalculatorai` is available when creating the app.
