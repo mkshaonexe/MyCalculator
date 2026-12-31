@@ -20,7 +20,9 @@ object TreeBuilder {
         userLang: String = "en-US",
         userVars: Map<String, MathValue> = emptyMap(),
         lastResult: MathValue? = null,
-        showCursor: Boolean = true
+        showCursor: Boolean = true,
+        // Variables to keep as letters in exprString instead of inserting their value.
+        symbols: Set<String> = emptySet()
     ): TreeBuildResult {
         val startNode = MathNode(NodeKind.Start, "", "")
         var cursor: MathNode = startNode
@@ -80,6 +82,17 @@ object TreeBuilder {
                 }
                 inputCode == "key_minus" || inputCode == "key_neg" -> {
                     val n = MathNode(NodeKind.AdditiveOp, "-", "-").apply {
+                        left = cursor
+                        right = oldNeighbors[2]
+                    }
+                    cursor.right = n
+                    oldNeighbors[2]?.left = n
+                    newElements.add(n)
+                    cursor = n
+                }
+                inputCode == "key_eq_sign" -> {
+                    // An additive operator, so fractions and powers never reach across the "=".
+                    val n = MathNode(NodeKind.AdditiveOp, "=", "=").apply {
                         left = cursor
                         right = oldNeighbors[2]
                     }
@@ -545,11 +558,17 @@ object TreeBuilder {
                 inputCode == "key_pown" || inputCode == "key_pow2" || inputCode == "key_pow3" ||
                 inputCode == "key_pow_minus1" || inputCode == "key_epow" -> {
                     val isPrefilled = inputCode != "key_pown"
-                    val (nextLeft, lastElement, firstElement) = getLeftBlock(cursor)
+                    val asWritten = symbols.isNotEmpty() && inputCode != "key_epow"
+                    val (nextLeft, lastElement, firstElement) =
+                        if (asWritten) getPowerBase(cursor) else getLeftBlock(cursor)
+                    // A lone letter or number needs no brackets around it: X², not (X)².
+                    val bare = asWritten && lastElement != null &&
+                        (lastElement === firstElement || firstElement!!.kind == NodeKind.Int) &&
+                        lastElement.kind in listOf(NodeKind.Var, NodeKind.Int)
 
                     val powOp = MathNode(
                         NodeKind.ContainerOp,
-                        "<span class='pow_bottom'>(",
+                        if (bare) "" else "<span class='pow_bottom'>(",
                         "(["
                     ).apply {
                         left = nextLeft
@@ -557,7 +576,7 @@ object TreeBuilder {
 
                     val child0 = MathNode(
                         NodeKind.Container,
-                        ")</span><span class='pow_top'>",
+                        if (bare) "<span class='pow_top'>" else ")</span><span class='pow_top'>",
                         "][1]^["
                     ).apply {
                         parent = powOp
@@ -914,7 +933,8 @@ object TreeBuilder {
             } else {
                 when (curr.kind) {
                     NodeKind.Var -> {
-                        mathjsRes += "(" + curr.getVarValue(userVars, lastResult) + ")"
+                        val symbol = curr.varName?.takeIf { it in symbols }
+                        mathjsRes += "(" + (symbol ?: curr.getVarValue(userVars, lastResult)) + ")"
                     }
                     NodeKind.Sto -> {
                         sto = curr

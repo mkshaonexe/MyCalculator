@@ -18,13 +18,11 @@ fun CalculatorApp(
 ) {
     // Back button handling: dismiss overlays first
     BackHandler(
-        enabled = viewModel.showSettings || viewModel.showLicenses || viewModel.showWhatsNew || viewModel.showAlert
+        enabled = viewModel.showSettings || viewModel.showLicenses
     ) {
         when {
             viewModel.showLicenses -> viewModel.showLicenses = false
             viewModel.showSettings -> viewModel.showSettings = false
-            viewModel.showWhatsNew -> viewModel.showWhatsNew = false
-            viewModel.showAlert -> viewModel.showAlert = false
         }
     }
 

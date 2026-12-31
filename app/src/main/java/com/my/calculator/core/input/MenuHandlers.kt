@@ -1,5 +1,7 @@
 package com.my.calculator.core.input
 
+import com.my.calculator.core.format.EqnFormatter
+
 class VoidHandler : InputHandler() {
     init {
         displayInput = "__app_closed__"
@@ -40,7 +42,7 @@ class ConstSelectHandler(
     }
 
     fun updateDisplay() {
-        displayInput = "KONSTANTE<br>Nummer 01~40?"
+        displayInput = "CONSTANT<br>Number 01~40?"
         var out = "["
         for (i in 0 until 2) {
             out += if (numbers.size > i) numbers[i] else "_"
@@ -83,7 +85,7 @@ class ConstSelectHandler(
         if (numbers.size >= 2) {
             context.activeHandler = parentHandler
             val resultingKey = "key_CONST_${numbers[0]}${numbers[1]}"
-            if (parentHandler is EquationInputHandler) {
+            if (parentHandler is ExpressionEditor) {
                 parentHandler.inputCodeHistory.add(resultingKey)
                 parentHandler.updateDisplay(true)
             }
@@ -138,7 +140,7 @@ class HypSelectHandler(
             val idx = numbers[0].toInt() - 1
             if (idx in hypKeys.indices) {
                 val resultingKey = hypKeys[idx]
-                if (parentHandler is EquationInputHandler) {
+                if (parentHandler is ExpressionEditor) {
                     parentHandler.inputCodeHistory.add(resultingKey)
                     parentHandler.updateDisplay(true)
                 }
@@ -156,7 +158,8 @@ class ModeSelectHandler(
 ) : InputHandler() {
     private val calcModeMap = mapOf(
         "key_1" to "COMP",
-        "key_2" to "CMPLX"
+        "key_2" to "CMPLX",
+        "key_5" to "EQN"
     )
 
     init {
@@ -164,7 +167,7 @@ class ModeSelectHandler(
     }
 
     fun updateDisplay() {
-        displayInput = "<span class='frac_top'>1:COMP&nbsp;&nbsp;&nbsp;2:CMPLX<br></span>"
+        displayInput = "<span class='frac_top'>1:COMP&nbsp;&nbsp;&nbsp;2:CMPLX${EqnFormatter.LINE_BREAK}5:EQN</span>"
         displayOutput = ""
     }
 

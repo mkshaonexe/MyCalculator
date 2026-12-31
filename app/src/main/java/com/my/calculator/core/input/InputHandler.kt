@@ -28,6 +28,8 @@ data class CalculatorContext(
 abstract class InputHandler {
     var displayInput: String = ""
     var displayOutput: String = ""
+    /** Text size of the upper display lines relative to the normal size. */
+    var inputScale: Float = 1f
     var isAppClosed: Boolean = false
 
     abstract fun handle(inputCode: String)

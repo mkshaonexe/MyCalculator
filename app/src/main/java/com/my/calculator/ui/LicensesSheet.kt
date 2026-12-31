@@ -56,7 +56,7 @@ fun LicensesSheet(onDismiss: () -> Unit) {
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "© 2026 MK Shaon — GPL-3.0-only\nhttps://github.com/mkshaonexe",
+                    text = "© 2026 MK Shaon Labs — GPL-3.0-only\nhttps://github.com/mkshaonexe",
                     color = Color(0xFFAAAAAA),
                     fontSize = 13.sp
                 )

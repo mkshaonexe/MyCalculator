@@ -1,205 +1,274 @@
 package com.my.calculator.ui
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.my.calculator.data.CalculatorSettings
 
-private val BgDark = Color(0xFF1E1E2F)
-private val ItemBg = Color(0xFF2C2C3E)
-private val AccentColor = Color(0xFF696982)
+private val SheetBg = Color(0xFF1A1C26)
+private val SheetBorder = Color(0xFF2D3142)
+private val CardBg = Color(0xFF232634)
+private val SegmentTrack = Color(0xFF12141C)
+private val SegmentActive = Color(0xFF4F5973)
+private val SwitchOnTrack = Color(0xFF5E7CE2)
+private val SwitchOffTrack = Color(0xFF363B4E)
+private val TextPrimary = Color(0xFFF3F5FA)
+private val TextMuted = Color(0xFF8F97AD)
+private val LinkColor = Color(0xFF7CB7FF)
+private val ChipBg = Color(0xFF282C3C)
+
+private const val DEVELOPER_NAME = "MK Shaon Labs"
+private const val DEVELOPER_EMAIL = "hi@mkshaon.com"
+private const val PRIVACY_POLICY_URL = "https://github.com/mkshaonexe/MyCalculator/blob/main/PRIVACY_POLICY.md"
 
 @Composable
 fun SettingsSheet(
     settings: CalculatorSettings,
     onUpdatePreferDecimal: (Boolean) -> Unit,
-    onUpdateTurnOffClose: (Boolean) -> Unit,
     onUpdateDecimalFormat: (String) -> Unit,
     onOpenLicenses: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val versionName = remember {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: "1.0.2"
+    }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = BgDark,
-            modifier = Modifier.fillMaxWidth(0.95f)
+            shape = RoundedCornerShape(16.dp),
+            color = SheetBg,
+            border = BorderStroke(1.dp, SheetBorder),
+            tonalElevation = 0.dp,
+            shadowElevation = 12.dp,
+            modifier = Modifier
+                .widthIn(max = 292.dp)
+                .fillMaxWidth(0.84f)
         ) {
             Column(
-                modifier = Modifier
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState())
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
-                Text(
-                    text = "Settings",
-                    color = Color.White,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Decimal Format Dropdown / Choice
-                Text(
-                    text = "Decimal Format:",
-                    color = Color.White,
-                    fontSize = 14.sp
-                )
-                Spacer(modifier = Modifier.height(6.dp))
+                // Header: Title + Version badge + Compact Close button
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    val isPoint = settings.decimalFormat != "comma"
-                    Button(
-                        onClick = { onUpdateDecimalFormat("point") },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isPoint) AccentColor else ItemBg
-                        ),
-                        shape = RoundedCornerShape(6.dp),
-                        modifier = Modifier.weight(1f)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("π = 3.14159…", fontSize = 12.sp, color = Color.White)
+                        Text(
+                            text = "Settings",
+                            color = TextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.2).sp
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(ChipBg)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "v$versionName",
+                                color = TextMuted,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                     }
 
-                    Button(
-                        onClick = { onUpdateDecimalFormat("comma") },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (!isPoint) AccentColor else ItemBg
-                        ),
-                        shape = RoundedCornerShape(6.dp),
-                        modifier = Modifier.weight(1f)
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(ChipBg)
+                            .clickable(role = Role.Button, onClick = onDismiss),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text("π = 3,14159…", fontSize = 12.sp, color = Color.White)
+                        Canvas(modifier = Modifier.size(9.dp)) {
+                            val stroke = 1.6.dp.toPx()
+                            drawLine(
+                                color = TextMuted,
+                                start = Offset(0f, 0f),
+                                end = Offset(size.width, size.height),
+                                strokeWidth = stroke,
+                                cap = StrokeCap.Round
+                            )
+                            drawLine(
+                                color = TextMuted,
+                                start = Offset(size.width, 0f),
+                                end = Offset(0f, size.height),
+                                strokeWidth = stroke,
+                                cap = StrokeCap.Round
+                            )
+                        }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                // Prefer Decimal
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onUpdatePreferDecimal(!settings.preferDecimal) }
-                ) {
-                    Checkbox(
-                        checked = settings.preferDecimal,
-                        onCheckedChange = { onUpdatePreferDecimal(it) },
-                        colors = CheckboxDefaults.colors(
-                            checkedColor = AccentColor,
-                            checkmarkColor = Color.White
-                        )
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "Prefer Decimal Numbers", color = Color.White, fontSize = 14.sp)
-                }
-
-                // Turn Off = Close App
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onUpdateTurnOffClose(!settings.turnOffClose) }
-                ) {
-                    Checkbox(
-                        checked = settings.turnOffClose,
-                        onCheckedChange = { onUpdateTurnOffClose(it) },
-                        colors = CheckboxDefaults.colors(
-                            checkedColor = AccentColor,
-                            checkmarkColor = Color.White
-                        )
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "Turn Off = Close App", color = Color.White, fontSize = 14.sp)
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(color = ItemBg, thickness = 1.dp)
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // MK Shaon Profile
+                // Decimal Format segmented control
                 Text(
-                    text = "MK Shaon",
-                    color = Color.White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
+                    text = "DECIMAL FORMAT",
+                    color = TextMuted,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.7.sp,
+                    modifier = Modifier.padding(start = 2.dp, bottom = 5.dp)
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                LinkItem(label = "GitHub", value = "https://github.com/mkshaonexe") {
-                    try {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mkshaonexe")))
-                    } catch (_: ActivityNotFoundException) {}
-                }
-
-                LinkItem(label = "Website", value = "https://mkshaon.com") {
-                    try {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mkshaon.com")))
-                    } catch (_: ActivityNotFoundException) {}
-                }
-
-                LinkItem(label = "Email", value = "mkshaondev@gmail.com") {
-                    try {
-                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:mkshaondev@gmail.com")))
-                    } catch (_: ActivityNotFoundException) {}
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(color = ItemBg, thickness = 1.dp)
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Open Source Licenses
-                Button(
-                    onClick = onOpenLicenses,
-                    colors = ButtonDefaults.buttonColors(containerColor = ItemBg),
-                    shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.fillMaxWidth()
+                val isPoint = !CalculatorViewModel.isCommaDecimal(settings.decimalFormat)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(SegmentTrack)
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Text("Open Source Licenses", color = Color.White, fontSize = 14.sp)
+                    SegmentOption(
+                        label = "π = 3.14159",
+                        selected = isPoint,
+                        onClick = { onUpdateDecimalFormat("point") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    SegmentOption(
+                        label = "π = 3,14159",
+                        selected = !isPoint,
+                        onClick = { onUpdateDecimalFormat("comma") },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                // Close Button
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                    Button(
-                        onClick = onDismiss,
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentColor),
-                        shape = RoundedCornerShape(6.dp)
+                // Compact toggle card
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(CardBg)
+                ) {
+                    CompactSwitchRow(
+                        title = "Prefer decimal numbers",
+                        checked = settings.preferDecimal,
+                        onToggle = { onUpdatePreferDecimal(!settings.preferDecimal) }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Compact Developer card (MK Shaon & email only)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(CardBg)
+                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                ) {
+                    Text(
+                        text = "DEVELOPER",
+                        color = TextMuted,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.7.sp
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = DEVELOPER_NAME,
+                        color = TextPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = DEVELOPER_EMAIL,
+                        color = LinkColor,
+                        fontSize = 11.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable {
+                            context.openSafe(
+                                Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$DEVELOPER_EMAIL"))
+                            )
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Close", color = Color.White)
+                        Text(
+                            text = "Privacy Policy",
+                            color = LinkColor,
+                            fontSize = 11.5.sp,
+                            modifier = Modifier.clickable(role = Role.Button) {
+                                context.openSafe(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_POLICY_URL))
+                                )
+                            }
+                        )
+                        Text(
+                            text = "Licenses",
+                            color = LinkColor,
+                            fontSize = 11.5.sp,
+                            modifier = Modifier.clickable(role = Role.Button) {
+                                onOpenLicenses()
+                            }
+                        )
                     }
                 }
             }
@@ -208,15 +277,116 @@ fun SettingsSheet(
 }
 
 @Composable
-private fun LinkItem(label: String, value: String, onClick: () -> Unit) {
+private fun SegmentOption(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val bg by animateColorAsState(
+        targetValue = if (selected) SegmentActive else Color.Transparent,
+        animationSpec = tween(150),
+        label = "segmentBg"
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (selected) Color.White else TextMuted,
+        animationSpec = tween(150),
+        label = "segmentText"
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(7.dp))
+            .background(bg)
+            .clickable(role = Role.RadioButton, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = textColor,
+            fontSize = 11.5.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun CompactSwitchRow(
+    title: String,
+    checked: Boolean,
+    onToggle: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(vertical = 4.dp),
+            .height(38.dp)
+            .clickable(
+                role = Role.Switch,
+                onClick = onToggle
+            )
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(text = label, color = Color(0xFFAAAAAA), fontSize = 13.sp)
-        Text(text = value, color = Color(0xFF64B5F6), fontSize = 13.sp)
+        Text(
+            text = title,
+            color = TextPrimary,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        CompactToggle(checked = checked, onToggle = onToggle)
+    }
+}
+
+@Composable
+private fun CompactToggle(
+    checked: Boolean,
+    onToggle: () -> Unit
+) {
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) SwitchOnTrack else SwitchOffTrack,
+        animationSpec = tween(150),
+        label = "switchTrack"
+    )
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 14.dp else 0.dp,
+        animationSpec = tween(150),
+        label = "switchThumb"
+    )
+
+    Box(
+        modifier = Modifier
+            .width(34.dp)
+            .height(20.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(trackColor)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onToggle
+            )
+            .padding(3.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffset)
+                .size(14.dp)
+                .clip(CircleShape)
+                .background(Color.White)
+        )
+    }
+}
+
+private fun Context.openSafe(intent: Intent) {
+    try {
+        startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
     }
 }

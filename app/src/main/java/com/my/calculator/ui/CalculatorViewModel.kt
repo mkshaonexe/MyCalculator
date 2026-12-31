@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.my.calculator.core.input.CalculatorContext
+import com.my.calculator.core.input.EqnHandler
 import com.my.calculator.core.input.EquationListHandler
 import com.my.calculator.core.input.InputHandler
 import com.my.calculator.data.CalculatorSettings
@@ -15,6 +16,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 
 class CalculatorViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -35,6 +38,9 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     var displayOutput by mutableStateOf("")
         private set
 
+    var inputScale by mutableStateOf(1f)
+        private set
+
     var modes by mutableStateOf<Map<String, Boolean>>(emptyMap())
         private set
 
@@ -43,9 +49,6 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
 
     var showSettings by mutableStateOf(false)
     var showLicenses by mutableStateOf(false)
-    var showWhatsNew by mutableStateOf(false)
-    var showAlert by mutableStateOf(false)
-    var alertMessage by mutableStateOf("")
 
     var settings by mutableStateOf(CalculatorSettings())
         private set
@@ -64,22 +67,32 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    private fun resolveUserLang(decimalFormat: String): String =
+        if (isCommaDecimal(decimalFormat)) "de-DE" else "en-US"
+
+    companion object {
+        fun isCommaDecimal(decimalFormat: String): Boolean = when (decimalFormat) {
+            "comma" -> true
+            "point" -> false
+            else -> DecimalFormatSymbols.getInstance(Locale.getDefault()).decimalSeparator == ','
+        }
+    }
+
     fun initCalculator(s: CalculatorSettings) {
         calcContext = CalculatorContext(
             calcMode = s.calcMode,
             angleMode = s.angleMode,
             roundingMode = s.roundingMode,
-            turnOffClose = s.turnOffClose,
             preferDecimal = s.preferDecimal,
-            userLang = if (s.decimalFormat == "comma") "de-DE" else "en-US",
+            userLang = resolveUserLang(s.decimalFormat),
             onReloadApp = { reloadApp() },
-            onCloseApp = { handleCloseApp() },
             onSetCalcMode = { mode -> updateCalcMode(mode) },
             onSetSetupSetting = { setting -> updateSetupSetting(setting) }
         )
 
         listHandler = EquationListHandler(calcContext)
-        calcContext.activeHandler = listHandler.equations[0]
+        calcContext.activeHandler =
+            if (s.calcMode == "EQN") EqnHandler(calcContext) else listHandler.equations[0]
         updateUiState()
     }
 
@@ -104,6 +117,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         activeHandler = curHandler
         displayInput = curHandler.displayInput
         displayOutput = curHandler.displayOutput
+        inputScale = curHandler.inputScale
         modes = calcContext.modes.toMap()
     }
 
@@ -111,51 +125,48 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         initCalculator(settings)
     }
 
-    private fun handleCloseApp() {
-        // Handled at Activity level via finishAndRemoveTask or showAlert
-        showAlert = true
-        alertMessage = "App turned off."
-    }
-
     fun updateCalcMode(mode: String) {
+        val updated = settings.copy(calcMode = mode)
+        settings = updated
+        initCalculator(updated)
         viewModelScope.launch {
             settingsRepository.setCalcMode(mode)
-            reloadApp()
         }
     }
 
     fun updateSetupSetting(setting: String) {
+        val updated = when {
+            setting in listOf("Deg", "Rad", "Gra") -> settings.copy(angleMode = setting)
+            setting.startsWith("Fix") || setting.startsWith("Norm") -> settings.copy(roundingMode = setting)
+            else -> settings
+        }
+        settings = updated
+        initCalculator(updated)
         viewModelScope.launch {
             when {
                 setting in listOf("Deg", "Rad", "Gra") -> settingsRepository.setAngleMode(setting)
                 setting.startsWith("Fix") || setting.startsWith("Norm") -> settingsRepository.setRoundingMode(setting)
             }
-            reloadApp()
         }
     }
 
     fun updatePreferDecimal(value: Boolean) {
+        settings = settings.copy(preferDecimal = value)
+        calcContext.preferDecimal = value
+        listHandler.formatAs = if (value) "decimal" else "fraction"
+        listHandler.updateDisplay()
+        updateUiState()
         viewModelScope.launch {
             settingsRepository.setPreferDecimal(value)
-            calcContext.preferDecimal = value
-            listHandler.formatAs = if (value) "decimal" else "fraction"
-            listHandler.updateDisplay()
-            updateUiState()
-        }
-    }
-
-    fun updateTurnOffClose(value: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setTurnOffClose(value)
-            calcContext.turnOffClose = value
         }
     }
 
     fun updateDecimalFormat(format: String) {
+        val updated = settings.copy(decimalFormat = format)
+        settings = updated
+        initCalculator(updated)
         viewModelScope.launch {
             settingsRepository.setDecimalFormat(format)
-            calcContext.userLang = if (format == "comma") "de-DE" else "en-US"
-            reloadApp()
         }
     }
 }

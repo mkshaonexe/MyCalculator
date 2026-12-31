@@ -72,3 +72,38 @@ fun getLeftBlock(left: MathNode): LeftBlockResult {
 
     return LeftBlockResult(nextLeftNeighbor, lastElement, firstElement)
 }
+
+/**
+ * The base a power applies to when it is written as on paper: only the letter, number, bracket or
+ * template just before the cursor, so that 3X² stays 3·X² and 2(X+1)² stays 2·(X+1)².
+ * [getLeftBlock] would take the whole product including its coefficient.
+ */
+fun getPowerBase(left: MathNode): LeftBlockResult {
+    fun from(first: MathNode) = LeftBlockResult(first.left!!, first, left)
+
+    return when {
+        left.kind == NodeKind.Var -> from(left)
+        left.isNumberPart() -> {
+            var first = left
+            while (first.left?.isNumberPart() == true) first = first.left!!
+            from(first)
+        }
+        left.kind == NodeKind.BracketsClose -> {
+            var depth = 0
+            var node: MathNode? = left
+            while (node != null) {
+                if (node.kind == NodeKind.BracketsClose) depth++
+                if (node.kind == NodeKind.BracketsOp) depth--
+                if (depth == 0) break
+                node = node.left
+            }
+            if (node != null) from(node) else getLeftBlock(left)
+        }
+        left.kind == NodeKind.Container && left.isLastContainer -> from(left.parent!!)
+        else -> getLeftBlock(left)
+    }
+}
+
+/** A digit, the decimal point or the ×10 of scientific notation. */
+private fun MathNode.isNumberPart(): Boolean =
+    kind == NodeKind.Int || (kind == NodeKind.PointOp && (expr == "." || expr == "e"))

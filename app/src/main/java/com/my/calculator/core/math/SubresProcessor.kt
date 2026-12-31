@@ -106,9 +106,12 @@ object SubresProcessor {
         var ynReal = 0.0
         var ynIm = 0.0
 
+        // Reuse a single scope map and Evaluator across 50,001 steps (eliminates ~100k allocations).
+        val scopeMap = HashMap<String, MathValue>(2)
+        val evaluator = Evaluator(scope = scopeMap)
+
         for (i in 0..nSteps) {
-            val xCurrent = xMin + i * h
-            val evaluator = Evaluator(scope = mapOf("X" to MathValue.Real(xCurrent)))
+            scopeMap["X"] = MathValue.Real(xMin + i * h)
             val y = evaluator.evaluate(ast)
             when (y) {
                 is MathValue.Real -> {

@@ -1,7 +1,5 @@
 package com.my.calculator.generated
 
-import com.my.calculator.R
-
 /** SVG viewBox. সব কোঅর্ডিনেট এই স্পেসে। */
 const val CALC_VIEWPORT_WIDTH = 2486.6667f
 const val CALC_VIEWPORT_HEIGHT = 4912f
@@ -272,79 +270,3 @@ val DISPLAY_INPUT  = RectSpec(329.8665f,  886.4254f, 1821.9519f, 590.78076f)
 val DISPLAY_OUTPUT = RectSpec(329.8664f, 915.1850f, 1821.9519f, 580f)
 val SCROLL_X_BORDER = RectSpec(1948.2517f, 888.9880f, 15.884805f, 188.69521f)
 val SCROLL_Y_BORDER = RectSpec(336.4988f, 1442.9185f, 356.84247f, 2.7682812f)
-
-/** key code → keybg drawable res id ম্যাপ */
-val KEY_BACKGROUND_DRAWABLES: Map<String, Int> = mapOf(
-    "key_shift" to R.drawable.keybg_shift,
-    "key_mode" to R.drawable.keybg_mode,
-    "key_on" to R.drawable.keybg_on,
-    "key_alpha" to R.drawable.keybg_alpha,
-    "key_integ" to R.drawable.keybg_integ,
-    "key_calc" to R.drawable.keybg_calc,
-    "key_pow_minus1" to R.drawable.keybg_pow_minus1,
-    "key_logn" to R.drawable.keybg_logn,
-    "key_frac" to R.drawable.keybg_frac,
-    "key_sqrt" to R.drawable.keybg_sqrt,
-    "key_pow2" to R.drawable.keybg_pow2,
-    "key_pown" to R.drawable.keybg_pown,
-    "key_log" to R.drawable.keybg_log,
-    "key_ln" to R.drawable.keybg_ln,
-    "key_neg" to R.drawable.keybg_neg,
-    "key_deg" to R.drawable.keybg_deg,
-    "key_hyp" to R.drawable.keybg_hyp,
-    "key_sin" to R.drawable.keybg_sin,
-    "key_cos" to R.drawable.keybg_cos,
-    "key_tan" to R.drawable.keybg_tan,
-    "key_M_plus" to R.drawable.keybg_m_plus,
-    "key_SD" to R.drawable.keybg_sd,
-    "key_rparen" to R.drawable.keybg_rparen,
-    "key_lparen" to R.drawable.keybg_lparen,
-    "key_eng" to R.drawable.keybg_eng,
-    "key_rcl" to R.drawable.keybg_rcl,
-    "key_7" to R.drawable.keybg_7,
-    "key_8" to R.drawable.keybg_8,
-    "key_9" to R.drawable.keybg_9,
-    "key_del" to R.drawable.keybg_del,
-    "key_ac" to R.drawable.keybg_ac,
-    "key_div" to R.drawable.keybg_div,
-    "key_x" to R.drawable.keybg_x,
-    "key_6" to R.drawable.keybg_6,
-    "key_5" to R.drawable.keybg_5,
-    "key_4" to R.drawable.keybg_4,
-    "key_1" to R.drawable.keybg_1,
-    "key_2" to R.drawable.keybg_2,
-    "key_3" to R.drawable.keybg_3,
-    "key_plus" to R.drawable.keybg_plus,
-    "key_minus" to R.drawable.keybg_minus,
-    "key_equals" to R.drawable.keybg_equals,
-    "key_Ans" to R.drawable.keybg_ans,
-    "key_pow10" to R.drawable.keybg_pow10,
-    "key_comma" to R.drawable.keybg_comma,
-    "key_0" to R.drawable.keybg_0,
-    "key_dir3" to R.drawable.keybg_dir3,
-    "key_dir1" to R.drawable.keybg_dir1,
-    "key_dir2" to R.drawable.keybg_dir2,
-    "key_dir0" to R.drawable.keybg_dir0,
-)
-
-/** indicator name → ind drawable res id ম্যাপ */
-val INDICATOR_DRAWABLES: Map<String, Int> = mapOf(
-    "indicator_shift" to R.drawable.ind_shift,
-    "indicator_alpha" to R.drawable.ind_alpha,
-    "indicator_sci" to R.drawable.ind_sci,
-    "indicator_STO" to R.drawable.ind_sto,
-    "indicator_cmplx" to R.drawable.ind_cmplx,
-    "indicator_mat" to R.drawable.ind_mat,
-    "indicator_fix" to R.drawable.ind_fix,
-    "indicator_deg" to R.drawable.ind_deg,
-    "indicator_rad" to R.drawable.ind_rad,
-    "indicator_gra" to R.drawable.ind_gra,
-    "indicator_stat" to R.drawable.ind_stat,
-    "indicator_RCL" to R.drawable.ind_rcl,
-    "indicator_M" to R.drawable.ind_m,
-    "indicator_vct" to R.drawable.ind_vct,
-    "indicator_math" to R.drawable.ind_math,
-    "indicator_nabla" to R.drawable.ind_nabla,
-    "indicator_delta" to R.drawable.ind_delta,
-    "indicator_disp" to R.drawable.ind_disp,
-)

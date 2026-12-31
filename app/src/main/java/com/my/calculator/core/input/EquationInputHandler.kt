@@ -9,9 +9,9 @@ import com.my.calculator.core.model.TreeBuilder
 open class EquationInputHandler(
     val parentHandler: EquationListHandler,
     val context: CalculatorContext
-) : InputHandler() {
+) : InputHandler(), ExpressionEditor {
 
-    var inputCodeHistory: MutableList<String> = mutableListOf()
+    override var inputCodeHistory: MutableList<String> = mutableListOf()
 
     override fun handle(inputCode: String) {
         if (inputCode == "key_shift") {
@@ -111,7 +111,7 @@ open class EquationInputHandler(
         updateDisplay(true)
     }
 
-    fun updateDisplay(showCursor: Boolean = true) {
+    override fun updateDisplay(showCursor: Boolean) {
         val treeRes = TreeBuilder.build(
             history = inputCodeHistory,
             angleMode = context.angleMode,

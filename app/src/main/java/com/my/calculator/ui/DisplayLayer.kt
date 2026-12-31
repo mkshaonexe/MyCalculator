@@ -28,6 +28,8 @@ fun DisplayLayer(
     displayInput: String,
     displayOutput: String,
     showCursor: Boolean = true,
+    staticCursor: Boolean = false,
+    inputScale: Float = 1f,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -64,8 +66,12 @@ fun DisplayLayer(
         }
 
         // Input Box
+        val inputFontSizePx = rootFontSizePx * inputScale
+        val inputMeasurer = remember(inputFontSizePx, regularTypeface, italicTypeface) {
+            MathMeasurer(regularTypeface, italicTypeface, inputFontSizePx)
+        }
         val inputNode = remember(displayInput) { HtmlToDisplayNode.parse(displayInput) }
-        val inputBox = remember(inputNode, measurer) { measurer.measure(inputNode, rootFontSizePx) }
+        val inputBox = remember(inputNode, inputMeasurer) { inputMeasurer.measure(inputNode, inputFontSizePx) }
 
         // Output Box
         val outputNode = remember(displayOutput) { HtmlToDisplayNode.parse(displayOutput) }
@@ -88,10 +94,11 @@ fun DisplayLayer(
                 layoutBox = inputBox,
                 regularTypeface = regularTypeface,
                 italicTypeface = italicTypeface,
-                rootFontSizePx = rootFontSizePx,
+                rootFontSizePx = inputFontSizePx,
                 scrollX = scrollX,
                 scrollY = 0f,
                 showCursor = showCursor,
+                staticCursor = staticCursor,
                 alignRight = false,
                 availableWidth = inWPx,
                 availableHeight = inHPx

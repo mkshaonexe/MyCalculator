@@ -22,17 +22,16 @@ class MathMeasurer(
     private val italicTypeface: Typeface,
     val rootFontSizePx: Float
 ) {
-    private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val scratchPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = regularTypeface
         textSize = rootFontSizePx
         color = 0xFF3F4266.toInt()
     }
 
     fun measure(node: DisplayNode, fontSize: Float = rootFontSizePx): LayoutBox {
-        val paint = Paint(basePaint).apply {
-            textSize = fontSize
-        }
-        val fm = paint.fontMetrics
+        scratchPaint.typeface = regularTypeface
+        scratchPaint.textSize = fontSize
+        val fm = scratchPaint.fontMetrics
         val baseAscent = -fm.ascent
         val baseDescent = fm.descent
         val baseHeight = baseAscent + baseDescent
@@ -40,12 +39,15 @@ class MathMeasurer(
 
         return when (node) {
             is DisplayNode.Text -> {
-                paint.typeface = if (node.italic) italicTypeface else regularTypeface
-                val w = paint.measureText(node.text)
+                scratchPaint.typeface = if (node.italic) italicTypeface else regularTypeface
+                scratchPaint.textSize = fontSize
+                val w = scratchPaint.measureText(node.text)
                 LayoutBox(node, width = w, height = baseHeight, ascent = baseAscent, descent = baseDescent, fontSize = fontSize)
             }
             is DisplayNode.Placeholder -> {
-                val w = paint.measureText("▯")
+                scratchPaint.typeface = regularTypeface
+                scratchPaint.textSize = fontSize
+                val w = scratchPaint.measureText("▯")
                 LayoutBox(node, width = w, height = baseHeight, ascent = baseAscent, descent = baseDescent, fontSize = fontSize)
             }
             is DisplayNode.Cursor -> {
@@ -80,7 +82,9 @@ class MathMeasurer(
             }
             is DisplayNode.Sqrt -> {
                 val radBox = measure(node.radicand, fontSize)
-                val sqrtW = paint.measureText("√")
+                scratchPaint.typeface = regularTypeface
+                scratchPaint.textSize = fontSize
+                val sqrtW = scratchPaint.measureText("√")
                 val padR = 0.222f * fontSize
                 val barThickness = 0.111f * fontSize
                 val gap = 0.111f * fontSize
@@ -147,30 +151,54 @@ class MathMeasurer(
             }
             is DisplayNode.Row -> {
                 var curX = 0f
-                var maxAscent = baseAscent
-                var maxDescent = baseDescent
-                val childrenBoxes = mutableListOf<LayoutBox>()
+                var curY = 0f
+                var maxWidth = 0f
+                var lineMaxAscent = baseAscent
+                var lineMaxDescent = baseDescent
+                val allChildren = mutableListOf<LayoutBox>()
+                val lineChildren = mutableListOf<LayoutBox>()
+                var isFirstLine = true
+                var rootAscent = baseAscent
+
+                fun flushLine() {
+                    for (cb in lineChildren) {
+                        cb.y = curY + lineMaxAscent - cb.ascent
+                    }
+                    if (isFirstLine) {
+                        rootAscent = lineMaxAscent
+                        isFirstLine = false
+                    }
+                    maxWidth = max(maxWidth, curX)
+                    curY += lineMaxAscent + lineMaxDescent
+                    curX = 0f
+                    lineMaxAscent = baseAscent
+                    lineMaxDescent = baseDescent
+                    lineChildren.clear()
+                }
 
                 for (ch in node.children) {
+                    if (ch is DisplayNode.LineBreak) {
+                        flushLine()
+                        continue
+                    }
                     val cb = measure(ch, fontSize)
                     cb.x = curX
                     curX += cb.width
-                    maxAscent = max(maxAscent, cb.ascent)
-                    maxDescent = max(maxDescent, cb.descent)
-                    childrenBoxes.add(cb)
+                    lineMaxAscent = max(lineMaxAscent, cb.ascent)
+                    lineMaxDescent = max(lineMaxDescent, cb.descent)
+                    lineChildren.add(cb)
+                    allChildren.add(cb)
                 }
 
-                val totalH = maxAscent + maxDescent
-                for (cb in childrenBoxes) {
-                    cb.y = maxAscent - cb.ascent
+                if (lineChildren.isNotEmpty() || allChildren.isEmpty()) {
+                    flushLine()
                 }
 
-                val box = LayoutBox(node, width = curX, height = totalH, ascent = maxAscent, descent = maxDescent, fontSize = fontSize)
-                box.children.addAll(childrenBoxes)
+                val totalH = curY
+                val rootDescent = max(0f, totalH - rootAscent)
+                val box = LayoutBox(node, width = maxWidth, height = totalH, ascent = rootAscent, descent = rootDescent, fontSize = fontSize)
+                box.children.addAll(allChildren)
                 box
-            }
-            else -> {
-                LayoutBox(node, width = 0f, height = baseHeight, ascent = baseAscent, descent = baseDescent, fontSize = fontSize)
             }
         }
     }
