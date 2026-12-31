@@ -5,6 +5,8 @@ import kotlin.math.floor
 
 object ContinuedFraction {
 
+    private const val TERM_LIMIT = 1_000_000_000L
+
     fun parseContinuedFraction(continuedFraction: List<Long>): Pair<Long, Long> {
         var res0 = 1L
         var res1 = 0L
@@ -25,8 +27,12 @@ object ContinuedFraction {
 
         var guard = 0
         while (abs(resultingFraction.first.toDouble() / resultingFraction.second.toDouble() - decimal) > epsilon) {
-            if (++guard > 10_000) break
+            if (++guard > 40) break
             if (abs(remainder) < 1e-16) break
+            // Stop before the Long arithmetic below could overflow.
+            if (abs(resultingFraction.first) > TERM_LIMIT || resultingFraction.second > TERM_LIMIT ||
+                1.0 / remainder > TERM_LIMIT
+            ) break
             newDecimal = 1.0 / remainder
             thisInt = floor(newDecimal).toLong()
             res.add(thisInt)

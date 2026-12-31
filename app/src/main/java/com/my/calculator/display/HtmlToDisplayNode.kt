@@ -93,6 +93,21 @@ object HtmlToDisplayNode {
         return tokens
     }
 
+    private fun find(el: Element, clazz: String): Element? {
+        for (child in el.children) {
+            if (child !is Element) continue
+            if (child.clazz == clazz) return child
+            find(child, clazz)?.let { return it }
+        }
+        return null
+    }
+
+    private fun integral(el: Element): DisplayNode {
+        fun part(clazz: String) = find(el, clazz)?.let { elementToDisplayNode(it) } ?: DisplayNode.Row(emptyList())
+        // The first limit that is typed (integ_top in the markup) is the lower one.
+        return DisplayNode.Integral(part("integ_equation"), lower = part("integ_top"), upper = part("integ_bottom"))
+    }
+
     private fun elementToDisplayNode(el: Element): DisplayNode {
         val childrenNodes = mutableListOf<DisplayNode>()
 
@@ -123,6 +138,9 @@ object HtmlToDisplayNode {
                 childEl.tag == "br" -> {
                     childrenNodes.add(DisplayNode.LineBreak)
                 }
+                childEl.clazz == "integ_wrapper" -> {
+                    childrenNodes.add(integral(childEl))
+                }
                 childEl.clazz.contains("frac_wrapper") -> {
                     val topEl = childEl.children.filterIsInstance<Element>().firstOrNull { it.clazz.contains("frac_top") }
                     val bottomEl = childEl.children.filterIsInstance<Element>().firstOrNull { it.clazz.contains("frac_bottom") }
@@ -137,6 +155,10 @@ object HtmlToDisplayNode {
                 }
                 childEl.clazz.contains("pow_top") -> {
                     childrenNodes.add(DisplayNode.SupScript(elementToDisplayNode(childEl)))
+                }
+                // Outside a fraction this class only marks the small text of a menu.
+                childEl.clazz == "frac_top" -> {
+                    childrenNodes.add(DisplayNode.Small(elementToDisplayNode(childEl)))
                 }
                 childEl.clazz.contains("pow_bottom") -> {
                     childrenNodes.add(elementToDisplayNode(childEl))

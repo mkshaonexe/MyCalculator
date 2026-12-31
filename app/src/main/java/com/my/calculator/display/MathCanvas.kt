@@ -2,6 +2,7 @@ package com.my.calculator.display
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,8 +18,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
+import kotlin.math.max
 
 private const val CURSOR_BLINK_MS = 530L
+private val LCD_INK = 0xFF3F4266.toInt()
 
 private fun LayoutBox.containsCursor(): Boolean {
     if (isCursor || node is DisplayNode.Cursor) return true
@@ -36,11 +39,11 @@ fun MathCanvas(
     rootFontSizePx: Float,
     scrollX: Float = 0f,
     scrollY: Float = 0f,
+    scale: Float = 1f,
     showCursor: Boolean = true,
     staticCursor: Boolean = false,
     alignRight: Boolean = false,
-    availableWidth: Float = 0f,
-    availableHeight: Float = 0f,
+    showArrows: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val hasCursor = remember(layoutBox, showCursor) { showCursor && layoutBox.containsCursor() }
@@ -72,7 +75,7 @@ fun MathCanvas(
     // Remember native Skia Paint objects to avoid per-frame native heap churn.
     val textPaint = remember(regularTypeface, rootFontSizePx) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF3F4266.toInt()
+            color = LCD_INK
             textSize = rootFontSizePx
             typeface = regularTypeface
         }
@@ -80,7 +83,7 @@ fun MathCanvas(
 
     val linePaint = remember(rootFontSizePx) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF3F4266.toInt()
+            color = LCD_INK
             strokeWidth = 0.111f * rootFontSizePx
             style = Paint.Style.STROKE
         }
@@ -88,7 +91,7 @@ fun MathCanvas(
 
     val cursorPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF3F4266.toInt()
+            color = LCD_INK
             strokeWidth = 3f
             style = Paint.Style.STROKE
         }
@@ -102,20 +105,15 @@ fun MathCanvas(
 
             val padLeft = if (!alignRight) 0.111f * rootFontSizePx else 0f
             val padTop = if (!alignRight) 0.222f * rootFontSizePx else 0f
+            val width = layoutBox.width * scale
+            val height = layoutBox.height * scale
 
-            val startX = if (alignRight && availableWidth > layoutBox.width) {
-                availableWidth - layoutBox.width
-            } else {
-                padLeft - scrollX
-            }
-
-            val startY = if (alignRight && availableHeight > layoutBox.height) {
-                availableHeight - layoutBox.height
-            } else {
-                padTop - scrollY
-            }
+            // Results hug the bottom right corner; typed lines start at the top left.
+            val startX = if (alignRight) max(0f, size.width - width) else padLeft - scrollX
+            val startY = if (alignRight) max(0f, size.height - height) else padTop - scrollY
 
             nativeCanvas.translate(startX, startY)
+            nativeCanvas.scale(scale, scale)
 
             drawLayout(
                 canvas = nativeCanvas,
@@ -132,6 +130,17 @@ fun MathCanvas(
             )
 
             nativeCanvas.restore()
+
+            // Small triangles show that part of the line is off screen, like on the real LCD.
+            if (showArrows) {
+                textPaint.typeface = regularTypeface
+                textPaint.textSize = 0.45f * rootFontSizePx
+                val y = size.height - textPaint.fontMetrics.descent
+                if (scrollX > 1f) nativeCanvas.drawText("◀", 0f, y, textPaint)
+                if (width + padLeft - scrollX > size.width + 1f) {
+                    nativeCanvas.drawText("▶", size.width - textPaint.measureText("▶"), y, textPaint)
+                }
+            }
         }
     }
 }
@@ -163,6 +172,41 @@ private fun drawLayout(
             textPaint.textSize = if (box.fontSize > 0f) box.fontSize else rootFontSizePx
             canvas.drawText("▯", x, y + box.ascent, textPaint)
         }
+        is DisplayNode.Bracket -> {
+            val fontSize = if (box.fontSize > 0f) box.fontSize else rootFontSizePx
+            textPaint.typeface = regularTypeface
+            textPaint.textSize = fontSize
+            val normal = textPaint.fontMetrics.let { it.descent - it.ascent }
+            if (box.height <= normal * 1.15f) {
+                canvas.drawText(if (node.open) "(" else ")", x, y + box.ascent, textPaint)
+            } else {
+                val near = if (node.open) x + box.width * 0.75f else x + box.width * 0.25f
+                val far = if (node.open) x + box.width * 0.05f else x + box.width * 0.95f
+                val inset = box.height * 0.04f
+                val path = Path().apply {
+                    moveTo(near, y + inset)
+                    cubicTo(far, y + box.height * 0.22f, far, y + box.height * 0.78f, near, y + box.height - inset)
+                }
+                strokeThin(canvas, path, linePaint, 0.08f * fontSize)
+            }
+        }
+        is DisplayNode.Integral -> {
+            val fontSize = if (box.fontSize > 0f) box.fontSize else rootFontSizePx
+            val w = 0.45f * fontSize
+            val path = Path().apply {
+                moveTo(x + w, y + box.height * 0.06f)
+                cubicTo(x + w * 0.35f, y - box.height * 0.04f, x + w * 0.55f, y + box.height * 0.3f, x + w * 0.5f, y + box.height * 0.5f)
+                cubicTo(x + w * 0.45f, y + box.height * 0.7f, x + w * 0.65f, y + box.height * 1.04f, x, y + box.height * 0.94f)
+            }
+            strokeThin(canvas, path, linePaint, 0.09f * fontSize)
+            for (ch in box.children) {
+                drawLayout(
+                    canvas, ch, x, y,
+                    textPaint, linePaint, cursorPaint,
+                    regularTypeface, italicTypeface, rootFontSizePx, cursorVisible
+                )
+            }
+        }
         is DisplayNode.Cursor -> {
             if (cursorVisible) {
                 canvas.drawLine(x, y, x, y + box.height, cursorPaint)
@@ -178,7 +222,7 @@ private fun drawLayout(
             }
             if (box.children.size >= 2) {
                 val topChild = box.children[0]
-                val barY = y + topChild.height + 0.111f * rootFontSizePx
+                val barY = y + topChild.height + 0.167f * rootFontSizePx
                 val barW = box.width - 0.111f * rootFontSizePx
                 canvas.drawLine(x, barY, x + barW, barY, linePaint)
             }
@@ -228,4 +272,11 @@ private fun drawLayout(
             }
         }
     }
+}
+
+private fun strokeThin(canvas: Canvas, path: Path, paint: Paint, width: Float) {
+    val previous = paint.strokeWidth
+    paint.strokeWidth = width
+    canvas.drawPath(path, paint)
+    paint.strokeWidth = previous
 }

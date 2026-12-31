@@ -5,6 +5,7 @@ import com.my.calculator.core.math.MathValue
 import kotlin.math.max
 import kotlin.math.min
 
+/** Owns the solved lines (for ▲ ▼ replay), the memories and Ans. */
 class EquationListHandler(
     val context: CalculatorContext
 ) : InputHandler() {
@@ -14,34 +15,70 @@ class EquationListHandler(
     val results: MutableList<MathValue> = mutableListOf()
     val userVars: MutableMap<String, MathValue> = mutableMapOf("M" to MathValue.Real(0.0))
     var displayEquationIndex: Int = 0
-    var formatAs: String = if (context.preferDecimal) "decimal" else "fraction"
+    var formatAs: String = defaultFormat()
+    /** The value of the Ans key; it survives AC, mode changes and turning off. */
+    var ans: MathValue? = null
+
+    private class Line(val keys: List<String>, val output: String?, val format: String)
+
+    private val lines = mutableListOf<Line>()
 
     init {
-        addEmptyEquation()
+        equations.add(newEditor())
         context.activeHandler = equations[0]
     }
 
-    fun addEmptyEquation() {
-        val eq = if (context.calcMode == "CMPLX") {
-            ComplexEquationHandler(this, context)
-        } else {
-            EquationInputHandler(this, context)
-        }
-        equations.add(eq)
-        formatAs = if (context.preferDecimal) "decimal" else "fraction"
+    private fun defaultFormat() = if (context.preferDecimal) "decimal" else "fraction"
+
+    private fun newEditor(): EquationInputHandler =
+        if (context.calcMode == "CMPLX") ComplexEquationHandler(this, context)
+        else EquationInputHandler(this, context)
+
+    /** Makes a fresh line with these keys the active screen. */
+    fun edit(keys: MutableList<String>): EquationInputHandler {
+        val editor = newEditor()
+        editor.inputCodeHistory = keys
+        context.activeHandler = editor
+        return editor
     }
 
-    fun selectEquation(up: Boolean) {
-        val before = displayEquationIndex
-        displayEquationIndex = if (up) {
-            max(0, min(displayEquationIndex - 1, equations.size - 1))
-        } else {
-            max(0, min(displayEquationIndex + 1, equations.size - 1))
-        }
-        if (before != displayEquationIndex) {
-            formatAs = if (context.preferDecimal) "decimal" else "fraction"
-        }
+    fun remember(value: MathValue) {
+        ans = value
     }
+
+    /** Stores a solved line. [output] replaces the formatted value, for Pol( and Rec(. */
+    fun record(keys: List<String>, display: String, value: MathValue, format: String, output: String? = null) {
+        inputStrings.add(display)
+        results.add(value)
+        lines.add(Line(keys.filter { it != "key_equals" }, output, format))
+        if (lines.size > MAX_LINES) {
+            inputStrings.removeAt(0)
+            results.removeAt(0)
+            lines.removeAt(0)
+        }
+        ans = value
+        displayEquationIndex = results.lastIndex
+        formatAs = format
+        updateDisplay(false)
+        context.onRecord?.invoke(lines.last().keys, display, displayOutput)
+    }
+
+    /** ▲ on an empty line brings back the last solved one. */
+    fun replayLast(): Boolean {
+        if (results.isEmpty()) return false
+        show(results.lastIndex)
+        context.activeHandler = this
+        return true
+    }
+
+    private fun show(index: Int) {
+        displayEquationIndex = index
+        formatAs = lines[index].format
+        updateDisplay(false)
+    }
+
+    private fun currentKeys(): MutableList<String> =
+        lines.getOrNull(displayEquationIndex)?.keys?.toMutableList() ?: mutableListOf()
 
     override fun handle(inputCode: String) {
         var mappedCode = inputCode
@@ -58,44 +95,23 @@ class EquationListHandler(
                 context.toggleMode("none")
                 mappedCode = STO_MAP[inputCode] ?: inputCode
             }
+            context.modes["RCL"] == true -> {
+                context.toggleMode("none")
+                val name = STO_MAP[inputCode]?.removePrefix("key_STO_")
+                if (name != null) {
+                    val editor = edit(mutableListOf("key_uservar_$name"))
+                    editor.handle("key_equals")
+                    return
+                }
+            }
         }
 
         when (mappedCode) {
-            "key_equals" -> {
-                addEmptyEquation()
-                val currentEq = equations[displayEquationIndex]
-                val lastEq = equations.last()
-                lastEq.inputCodeHistory = currentEq.inputCodeHistory.toMutableList()
-                displayEquationIndex = equations.size - 1
-                context.activeHandler = lastEq
-                lastEq.updateDisplay(true)
-            }
-            "key_dir0" -> {
-                addEmptyEquation()
-                val currentEq = equations[displayEquationIndex]
-                val lastEq = equations.last()
-                lastEq.inputCodeHistory = if (currentEq.inputCodeHistory.isNotEmpty()) {
-                    currentEq.inputCodeHistory.dropLast(1).toMutableList()
-                } else {
-                    mutableListOf()
-                }
-                displayEquationIndex = equations.size - 1
-                context.activeHandler = lastEq
-                lastEq.handle("end")
-            }
-            "key_dir2" -> {
-                addEmptyEquation()
-                val currentEq = equations[displayEquationIndex]
-                val lastEq = equations.last()
-                lastEq.inputCodeHistory = if (currentEq.inputCodeHistory.isNotEmpty()) {
-                    currentEq.inputCodeHistory.dropLast(1).toMutableList()
-                } else {
-                    mutableListOf()
-                }
-                displayEquationIndex = equations.size - 1
-                context.activeHandler = lastEq
-                lastEq.handle("pos1")
-            }
+            "key_equals", "key_approx" -> edit(currentKeys()).handle(mappedCode)
+            "key_dir0" -> edit(currentKeys()).handle("end")
+            "key_dir2" -> edit(currentKeys()).handle("pos1")
+            "key_calc" -> CalcHandler(this, context, currentKeys(), solving = false).start()
+            "key_solve" -> CalcHandler(this, context, currentKeys(), solving = true).start()
             "key_SD" -> {
                 formatAs = if (formatAs == "fraction") "decimal" else "fraction"
                 updateDisplay(false)
@@ -116,52 +132,43 @@ class EquationListHandler(
                 updateDisplay(false)
             }
             "key_dir1" -> {
-                selectEquation(false)
-                updateDisplay(false)
+                if (results.isNotEmpty()) show(min(displayEquationIndex + 1, results.lastIndex))
             }
             "key_dir3" -> {
-                selectEquation(true)
-                updateDisplay(false)
+                if (results.isNotEmpty()) show(max(displayEquationIndex - 1, 0))
             }
-            "key_shift" -> {
-                context.toggleMode("shift")
-            }
-            "key_alpha" -> {
-                context.toggleMode("alpha")
-            }
-            "key_STO" -> {
-                context.toggleMode("STO")
-            }
+            "key_shift" -> context.toggleMode("shift")
+            "key_alpha" -> context.toggleMode("alpha")
+            "key_STO" -> context.toggleMode("STO")
+            "key_rcl" -> context.toggleMode("RCL")
             else -> {
-                addEmptyEquation()
-                displayEquationIndex = equations.size - 1
-                val newEq = equations[displayEquationIndex]
-                context.activeHandler = newEq
-
-                if (mappedCode in listOf("key_plus", "key_minus", "key_div", "key_x") ||
-                    mappedCode.startsWith("key_STO_")
-                ) {
-                    newEq.handle("key_Ans")
+                val editor = edit(mutableListOf())
+                // These continue from the last answer, e.g. "+ 5" means "Ans + 5".
+                if (mappedCode in CONTINUES_FROM_ANS || mappedCode.startsWith("key_STO_")) {
+                    editor.handle("key_Ans")
                 }
-                newEq.handle(mappedCode)
+                editor.handle(mappedCode)
             }
         }
     }
 
     fun updateDisplay(showCursor: Boolean = false) {
-        if (equations.isNotEmpty() && displayEquationIndex in inputStrings.indices) {
+        if (displayEquationIndex in inputStrings.indices) {
             displayInput = inputStrings[displayEquationIndex]
-            val res = results.getOrNull(displayEquationIndex)
-            displayOutput = if (res != null) {
-                NumberFormatter.formatNumber(
-                    value = res,
-                    formatAs = formatAs,
-                    userLang = context.userLang,
-                    roundingMode = context.roundingMode
-                )
-            } else {
-                ""
-            }
+            displayOutput = lines[displayEquationIndex].output ?: NumberFormatter.formatNumber(
+                value = results[displayEquationIndex],
+                formatAs = formatAs,
+                userLang = context.userLang,
+                roundingMode = context.roundingMode
+            )
         }
+    }
+
+    private companion object {
+        const val MAX_LINES = 100
+        val CONTINUES_FROM_ANS = setOf(
+            "key_plus", "key_minus", "key_div", "key_x", "key_nCr", "key_nPr", "key_pow2", "key_pow3",
+            "key_pow_minus1", "key_pown", "key_faculty", "key_M_plus", "key_M_minus"
+        )
     }
 }

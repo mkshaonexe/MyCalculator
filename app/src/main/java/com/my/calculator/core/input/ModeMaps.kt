@@ -17,7 +17,17 @@ val SHIFT_MAP: Map<String, String> = mapOf(
     "key_mode"       to "key_setup",
     "key_eng"        to "key_back",
     "key_ac"         to "key_off",
-    "key_lparen"     to "key_perc"
+    "key_lparen"     to "key_perc",
+    "key_rparen"     to "key_sep",
+    "key_log"        to "key_10x",
+    "key_x"          to "key_nPr",
+    "key_div"        to "key_nCr",
+    "key_plus"       to "key_pol",
+    "key_minus"      to "key_rec",
+    "key_hyp"        to "key_abs",
+    "key_comma"      to "key_ran",
+    "key_calc"       to "key_solve",
+    "key_equals"     to "key_approx"
 )
 
 val ALPHA_MAP: Map<String, String> = mapOf(
@@ -30,7 +40,8 @@ val ALPHA_MAP: Map<String, String> = mapOf(
     "key_tan"    to "key_uservar_F",
     "key_rparen" to "key_uservar_X",
     "key_SD"     to "key_uservar_Y",
-    "key_M_plus" to "key_uservar_M"
+    "key_M_plus" to "key_uservar_M",
+    "key_calc"   to "key_eq_sign"
 )
 
 val STO_MAP: Map<String, String> = mapOf(

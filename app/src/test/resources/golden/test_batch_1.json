@@ -169,7 +169,7 @@
             "key_pow2",
             "key_equals"
         ],
-        "rendered_input": "<span class=\"pow_bottom\">(150238)</span><span class=\"pow_top\">2</span> ",
+        "rendered_input": "150238<span class=\"pow_top\">2</span> ",
         "rendered_output": "2,257145664<span class='pow10'>×⒑</span><span class='pow_top'>10</span>"
     },
     {
@@ -186,7 +186,7 @@
             "key_7",
             "key_equals"
         ],
-        "rendered_input": "<span class=\"pow_bottom\">(12,5)</span><span class=\"pow_top\">1,7</span> ",
+        "rendered_input": "12,5<span class=\"pow_top\">1,7</span> ",
         "rendered_output": "73,23977849"
     },
     {
@@ -232,7 +232,7 @@
             "key_pow_minus1",
             "key_equals"
         ],
-        "rendered_input": "<span class=\"pow_bottom\">(453,29)</span><span class=\"pow_top\">-1</span> ",
+        "rendered_input": "453,29<span class=\"pow_top\">-1</span> ",
         "rendered_output": "<span class=\"frac_wrapper\"><span class=\"frac_top\">100</span><span class=\"frac_bottom\">45329</span></span>"
     },
     {
@@ -280,7 +280,7 @@
             "key_pow3",
             "key_equals"
         ],
-        "rendered_input": "<span class=\"pow_bottom\">(32,4)</span><span class=\"pow_top\">3</span> ",
+        "rendered_input": "32,4<span class=\"pow_top\">3</span> ",
         "rendered_output": "34012,224"
     },
     {
@@ -321,18 +321,18 @@
             "key_8",
             "key_equals"
         ],
-        "rendered_input": "<span class=\"pow_bottom\">(<i>e</i>)</span><span class=\"pow_top\">8</span> ",
+        "rendered_input": "<i>e</i><span class=\"pow_top\">8</span> ",
         "rendered_output": "2980,957987"
     },
     {
-        "userLang":"de-DE",
+        "userLang": "de-DE",
         "name": "pi test",
         "input_history": [
             "key_pi",
             "key_equals"
         ],
         "rendered_input": "<i>π</i> ",
-        "rendered_output": "3,141592654"
+        "rendered_output": "π"
     },
     {
         "userLang":"de-DE",
@@ -389,7 +389,7 @@
         "rendered_output": "36"
     },
     {
-        "userLang":"de-DE",
+        "userLang": "de-DE",
         "name": "order of basic operations test",
         "input_history": [
             "key_1",
@@ -407,7 +407,7 @@
             "key_equals"
         ],
         "rendered_input": "12+4×5-8÷3+7 ",
-        "rendered_output": "36,33333333"
+        "rendered_output": "<span class='frac_wrapper'><span class='frac_top'>109</span><span class='frac_bottom'>3</span></span>"
     },
     {
         "userLang":"de-DE",
@@ -625,7 +625,7 @@
             "key_7",
             "key_equals"
         ],
-        "rendered_input": "<span class=\"alignLeft62\"></span><span class=\"frac_wrapper\" style=\"vertical-align: calc(-6.58749px + 0.06rem);\"><span class=\"frac_top\">78</span><span class=\"frac_bottom alignRight62\">3</span></span>-785+<span class=\"alignLeft63\"></span><span class=\"frac_wrapper\" style=\"vertical-align: calc(-17.1625px + 0.06rem);\"><span class=\"frac_top\">4</span><span class=\"frac_bottom alignRight63\"><span class=\"alignLeft64\"></span><span class=\"frac_wrapper\" style=\"vertical-align: calc(-9.7875px + 0.06rem);\"><span class=\"frac_top\">(3-4)</span><span class=\"frac_bottom alignRight64\">4</span></span></span></span>-<span class=\"alignLeft65\"></span><span class=\"frac_wrapper\" style=\"vertical-align: calc(-6.58749px + 0.06rem);\"><span class=\"frac_top\"><span class=\"pow_bottom\">((3×2))</span><span class=\"pow_top\">2</span></span><span class=\"frac_bottom alignRight65\">7</span></span> ",
+        "rendered_input": "<span class=\"alignLeft62\"></span><span class=\"frac_wrapper\" style=\"vertical-align: calc(-6.58749px + 0.06rem);\"><span class=\"frac_top\">78</span><span class=\"frac_bottom alignRight62\">3</span></span>-785+<span class=\"alignLeft63\"></span><span class=\"frac_wrapper\" style=\"vertical-align: calc(-17.1625px + 0.06rem);\"><span class=\"frac_top\">4</span><span class=\"frac_bottom alignRight63\"><span class=\"alignLeft64\"></span><span class=\"frac_wrapper\" style=\"vertical-align: calc(-9.7875px + 0.06rem);\"><span class=\"frac_top\">(3-4)</span><span class=\"frac_bottom alignRight64\">4</span></span></span></span>-<span class=\"alignLeft65\"></span><span class=\"frac_wrapper\" style=\"vertical-align: calc(-6.58749px + 0.06rem);\"><span class=\"frac_top\">(3×2)<span class=\"pow_top\">2</span></span><span class=\"frac_bottom alignRight65\">7</span></span> ",
         "rendered_output": "<span class=\"frac_wrapper\"><span class=\"frac_top\">-5461</span><span class=\"frac_bottom\">7</span></span>"
     },
     {
@@ -693,7 +693,7 @@
         "rendered_output": ""
     },
     {
-        "userLang":"de-DE",
+        "userLang": "de-DE",
         "name": "mixed test",
         "input_history": [
             "key_frac",
@@ -737,28 +737,6 @@
             "key_pown",
             "key_7",
             "key_equals",
-            "key_dir0",
-            "key_dir0",
-            "key_dir0",
-            "key_dir0",
-            "key_dir0",
-            "key_dir0",
-            "key_dir0",
-            "key_dir0",
-            "key_dir0",
-            "key_dir0",
-            "key_dir0",
-            "key_dir0",
-            "key_dir0",
-            "key_dir0",
-            "key_dir0",
-            "key_dir0",
-            "key_dir0",
-            "key_dir0",
-            "key_dir0",
-            "key_dir0",
-            "key_rparen",
-            "key_equals",
             "key_frac",
             "key_Ans",
             "key_dir2",
@@ -799,7 +777,7 @@
             "key_rcl",
             "key_neg"
         ],
-        "rendered_input": "<span class=\"alignLeft118\"></span><span class=\"frac_wrapper\" style=\"vertical-align: calc(-15.3875px + 0.06rem);\"><span class=\"frac_top\">Ans</span><span class=\"frac_bottom alignRight118\">5×log<span class=\"logn_bottom\">3</span>(85×<span class=\"pow_bottom\">(8)</span><span class=\"pow_top\">2</span>-<span class=\"pow_bottom\">(<i>e</i>)</span><span class=\"pow_top\">4</span>)</span></span>-<span class=\"alignLeft119\"></span><span class=\"frac_wrapper\" style=\"vertical-align: calc(-6.58749px + 0.06rem);\"><span class=\"frac_top\">7!</span><span class=\"frac_bottom alignRight119\">(8+9-4)!</span></span>→A ",
+        "rendered_input": "<span class=\"alignLeft118\"></span><span class=\"frac_wrapper\" style=\"vertical-align: calc(-15.3875px + 0.06rem);\"><span class=\"frac_top\">Ans</span><span class=\"frac_bottom alignRight118\">5×log<span class=\"logn_bottom\">3</span>(85×8<span class=\"pow_top\">2</span>-<i>e</i><span class=\"pow_top\">4</span>)</span></span>-<span class=\"alignLeft119\"></span><span class=\"frac_wrapper\" style=\"vertical-align: calc(-6.58749px + 0.06rem);\"><span class=\"frac_top\">7!</span><span class=\"frac_bottom alignRight119\">(8+9-4)!</span></span>→A ",
         "rendered_output": "705438210,2"
     },
     {
@@ -955,20 +933,7 @@
         "rendered_input": "M ",
         "rendered_output": "4.991541038"
     },
-    {
-        "userLang": "en-US",
-        "name": "Throw error on Infinity test",
-        "input_history": [
-            "key_1",
-            "key_7",
-            "key_1",
-            "key_shift",
-            "key_pow_minus1",
-            "key_equals"
-        ],
-        "rendered_input": "error",
-        "rendered_output": ""
-    },
+    {"userLang": "en-US", "name": "Throw error on Infinity test", "input_history": ["key_1", "key_7", "key_1", "key_shift", "key_pow_minus1", "key_equals"], "rendered_input": "<span class='frac_top'>MATH ERR0R<br><br>AC&nbsp;: Cancel<br>◀▶ : Goto</span>", "rendered_output": ""},
     {
         "userLang": "en-US",
         "name": "CONST 1-5 test",
@@ -1573,7 +1538,7 @@
             "key_pow2",
             "key_equals"
         ],
-        "rendered_input": "<span class=\"pow_bottom\">(sin(7))</span><span class=\"pow_top\">2</span>+<span class=\"pow_bottom\">(cos(7))</span><span class=\"pow_top\">2</span> ",
+        "rendered_input": "sin(7)<span class=\"pow_top\">2</span>+cos(7)<span class=\"pow_top\">2</span> ",
         "rendered_output": "1"
     },
     {
@@ -1854,46 +1819,12 @@
             "key_3",
             "key_equals"
         ],
-        "rendered_input": "<span class=\"integ_wrapper\"><span class=\"scale_height\" style=\"transform: scaleY(1.43563);\">∫</span><span class=\"integ_wrapper_2\"><span class=\"integ_equation\"><span class=\"sqrt_wrapper\"><span class=\"scale_height\" style=\"transform: scaleY(1.43563);\">√</span><span class=\"sqrt\">7log<span class=\"logn_bottom\">X+5</span>(<span class=\"pow_bottom\">(X)</span><span class=\"pow_top\">2</span>)÷X</span></span>dX</span><span class=\"integ_wrapper_3\"><span class=\"integ_top\">7×4</span><span class=\"integ_bottom\">598-13</span></span></span></span> ",
+        "rendered_input": "<span class=\"integ_wrapper\"><span class=\"scale_height\" style=\"transform: scaleY(1.43563);\">∫</span><span class=\"integ_wrapper_2\"><span class=\"integ_equation\"><span class=\"sqrt_wrapper\"><span class=\"scale_height\" style=\"transform: scaleY(1.43563);\">√</span><span class=\"sqrt\">7log<span class=\"logn_bottom\">X+5</span>(X<span class=\"pow_top\">2</span>)÷X</span></span>dX</span><span class=\"integ_wrapper_3\"><span class=\"integ_top\">7×4</span><span class=\"integ_bottom\">598-13</span></span></span></span> ",
         "rendered_output": "140.79644",
         "calc_mode": "COMP",
         "rounding_mode": "Fix_5"
     },
-    {
-        "userLang": "en-US",
-        "name": "basic sexagesimal test",
-        "input_history": [
-            "key_1",
-            "key_2",
-            "key_deg",
-            "key_3",
-            "key_0",
-            "key_deg",
-            "key_4",
-            "key_5",
-            "key_deg",
-            "key_plus",
-            "key_1",
-            "key_deg",
-            "key_2",
-            "key_0",
-            "key_deg",
-            "key_plus",
-            "key_2",
-            "key_deg",
-            "key_2",
-            "key_5",
-            "key_deg",
-            "key_3",
-            "key_0",
-            "key_deg",
-            "key_equals"
-        ],
-        "rendered_input": "12°30°45°+1°20°+2°25°30° ",
-        "rendered_output": "<span class=\"frac_wrapper\"><span class=\"frac_top\">781</span><span class=\"frac_bottom\">48</span></span>",
-        "calc_mode": "COMP",
-        "rounding_mode": "Norm_1"
-    },
+    {"userLang": "en-US", "name": "basic sexagesimal test", "input_history": ["key_1", "key_2", "key_deg", "key_3", "key_0", "key_deg", "key_4", "key_5", "key_deg", "key_plus", "key_1", "key_deg", "key_2", "key_0", "key_deg", "key_plus", "key_2", "key_deg", "key_2", "key_5", "key_deg", "key_3", "key_0", "key_deg", "key_equals"], "rendered_input": "12°30°45°+1°20°+2°25°30° ", "rendered_output": "16°16′15‴", "calc_mode": "COMP", "rounding_mode": "Norm_1"},
     {
         "userLang": "en-US",
         "name": "mixed sexagesimal test",
@@ -1911,7 +1842,7 @@
             "key_4",
             "key_equals"
         ],
-        "rendered_input": "<span class=\"pow_bottom\">((15°30°))</span><span class=\"pow_top\">2</span>-4 ",
+        "rendered_input": "(15°30°)<span class=\"pow_top\">2</span>-4 ",
         "rendered_output": "<span class=\"frac_wrapper\"><span class=\"frac_top\">945</span><span class=\"frac_bottom\">4</span></span>",
         "calc_mode": "COMP",
         "rounding_mode": "Norm_1"

@@ -46,7 +46,8 @@ fun getLeftBlock(left: MathNode): LeftBlockResult {
     while (
         nextLeftNeighbor.kind != NodeKind.Start &&
         bracketCounter >= 0 &&
-        (nextLeftNeighbor.kind !in listOf(NodeKind.AdditiveOp, NodeKind.MultiOp, NodeKind.Sto) || bracketCounter > 0)
+        (nextLeftNeighbor.kind !in listOf(NodeKind.AdditiveOp, NodeKind.MultiOp, NodeKind.Sto) || bracketCounter > 0 ||
+            nextLeftNeighbor.isExponentSign())
     ) {
         if (firstElement == null) {
             firstElement = nextLeftNeighbor
@@ -85,7 +86,7 @@ fun getPowerBase(left: MathNode): LeftBlockResult {
         left.kind == NodeKind.Var -> from(left)
         left.isNumberPart() -> {
             var first = left
-            while (first.left?.isNumberPart() == true) first = first.left!!
+            while (first.left?.let { it.isNumberPart() || it.isExponentSign() } == true) first = first.left!!
             from(first)
         }
         left.kind == NodeKind.BracketsClose -> {
@@ -107,3 +108,7 @@ fun getPowerBase(left: MathNode): LeftBlockResult {
 /** A digit, the decimal point or the ×10 of scientific notation. */
 private fun MathNode.isNumberPart(): Boolean =
     kind == NodeKind.Int || (kind == NodeKind.PointOp && (expr == "." || expr == "e"))
+
+/** The minus of 1.6×10⁻¹⁹ belongs to the number, not to a subtraction. */
+private fun MathNode.isExponentSign(): Boolean =
+    kind == NodeKind.AdditiveOp && expr == "-" && left?.let { it.kind == NodeKind.PointOp && it.expr == "e" } == true

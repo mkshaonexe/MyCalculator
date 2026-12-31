@@ -44,6 +44,17 @@ import com.my.calculator.generated.CALC_VIEWPORT_WIDTH
 import com.my.calculator.generated.KEY_BACKGROUND_VECTORS
 import com.my.calculator.generated.KEY_BG_TRANSLATE_X
 import com.my.calculator.generated.KEY_BG_TRANSLATE_Y
+import com.my.calculator.ui.tools.BaseNSheet
+import com.my.calculator.ui.tools.ConstantsSheet
+import com.my.calculator.ui.tools.HelpSheet
+import com.my.calculator.ui.tools.HistorySheet
+import com.my.calculator.ui.tools.MatrixSheet
+import com.my.calculator.ui.tools.StatisticsSheet
+import com.my.calculator.ui.tools.TableSheet
+import com.my.calculator.ui.tools.ToolContext
+import com.my.calculator.ui.tools.UnitsSheet
+import com.my.calculator.ui.tools.VectorSheet
+import com.my.calculator.ui.tools.copyText
 
 private data class PreparedKeyPath(
     val code: String,
@@ -91,6 +102,7 @@ fun CalculatorScreen(
             if (event == Lifecycle.Event.ON_RESUME) {
                 staticCursorState.value = isLowRamOrPowerSave(context)
             }
+            if (event == Lifecycle.Event.ON_STOP) viewModel.onStop()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -142,6 +154,9 @@ fun CalculatorScreen(
                 inputScale = viewModel.inputScale,
                 showCursor = true,
                 staticCursor = staticCursor,
+                tap = viewModel.lcdTap,
+                previewCursor = viewModel::previewCursor,
+                onMoveCursor = viewModel::moveCursor,
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -155,11 +170,42 @@ fun CalculatorScreen(
                 modifier = Modifier.fillMaxSize()
             )
 
+            // Names the artwork does not have, plus the M and RCL indicators.
+            KeyLabelLayer(
+                memoryInUse = viewModel.memoryInUse,
+                recall = viewModel.modes["RCL"] == true,
+                modifier = Modifier.fillMaxSize()
+            )
+
             // 6. Keypad Touch Handler
             KeypadLayer(
                 onKeyDown = { key -> viewModel.onKeyPressed(key) },
+                vibrate = viewModel.settings.vibrate,
+                onLcdTap = viewModel::onLcdTap,
+                onLcdLongPress = { copyText(context, viewModel.screenText()) },
                 modifier = Modifier.fillMaxSize()
             )
+        }
+
+        // History button, opposite the settings button
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .safeDrawingPadding()
+                .padding(start = 4.dp, bottom = 4.dp)
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .semantics { contentDescription = "History" }
+                .clickable(role = Role.Button) { viewModel.tool = Tool.HISTORY },
+            contentAlignment = Alignment.BottomStart
+        ) {
+            Box(
+                modifier = Modifier
+                    .padding(start = 8.dp, bottom = 4.dp)
+                    .background(Color(0xFF1E1E2F), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text(text = "🕘", fontSize = 12.sp)
+            }
         }
 
         // 7. Settings Button (outer bottom-right corner with safeDrawingPadding & 48dp touch target)
@@ -196,8 +242,37 @@ fun CalculatorScreen(
                     viewModel.showSettings = false
                     viewModel.showLicenses = true
                 },
-                onDismiss = { viewModel.showSettings = false }
+                onDismiss = { viewModel.showSettings = false },
+                onUpdateVibrate = { viewModel.updateVibrate(it) },
+                onUpdateDigitGrouping = { viewModel.updateDigitGrouping(it) },
+                onOpenTool = {
+                    viewModel.showSettings = false
+                    viewModel.tool = it
+                }
             )
+        }
+
+        viewModel.tool?.let { tool ->
+            val tools = ToolContext(viewModel.settings.angleMode, viewModel.userLang)
+            val close = { viewModel.tool = null }
+            when (tool) {
+                Tool.HISTORY -> HistorySheet(
+                    entries = viewModel.history,
+                    onRestore = viewModel::restore,
+                    onCopy = { copyText(context, it) },
+                    onRemove = viewModel::removeHistory,
+                    onClear = viewModel::clearHistory,
+                    onDismiss = close
+                )
+                Tool.CONSTANTS -> ConstantsSheet(tools, viewModel::insertConstant, close)
+                Tool.STATISTICS -> StatisticsSheet(tools, close)
+                Tool.BASE_N -> BaseNSheet(close)
+                Tool.MATRIX -> MatrixSheet(tools, close)
+                Tool.VECTOR -> VectorSheet(tools, close)
+                Tool.TABLE -> TableSheet(tools, close)
+                Tool.UNITS -> UnitsSheet(tools, close)
+                Tool.HELP -> HelpSheet(close)
+            }
         }
 
         // Licenses Dialog

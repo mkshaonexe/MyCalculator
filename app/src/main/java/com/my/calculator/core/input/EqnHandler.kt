@@ -193,7 +193,8 @@ class EqnHandler(
         /** Keys that belong to other modes: memory, answers, calculus and result formats. */
         val UNUSED_KEYS = setOf(
             "key_SD", "key_M_plus", "key_M_minus", "key_rcl", "key_Ans", "key_eng", "key_back",
-            "key_integ", "key_deriv", "key_i"
+            "key_integ", "key_deriv", "key_i", "key_solve", "key_approx", "key_pol", "key_rec", "key_sep",
+            "key_ran"
         )
     }
 }

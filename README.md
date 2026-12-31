@@ -4,7 +4,8 @@ A simple, free, offline scientific calculator for Android built with Kotlin and 
 
 - **Offline & private:** Zero Android permissions, no data collection, no tracking.
 - **Free forever:** No ads, no subscriptions, no in-app purchases.
-- **Scientific features:** Fractions, roots, powers, trigonometry, logarithms, complex numbers, sexagesimal formatting, constants, and memory keys.
+- **Scientific features:** Fractions, roots, powers, trigonometry, logarithms, integration and differentiation, complex numbers, exact surd and π answers, sexagesimal formatting, constants, and memory keys.
+- **Student tools:** CALC, SOLVE, equation solver, statistics, number bases, matrix, vector, table, unit converter, history and a Bangla help page.
 
 ## Links
 

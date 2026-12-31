@@ -17,7 +17,9 @@ data class CalculatorSettings(
     val angleMode: String = "Deg",
     val roundingMode: String = "Norm_1",
     val preferDecimal: Boolean = false,
-    val decimalFormat: String = "locale"
+    val decimalFormat: String = "locale",
+    val vibrate: Boolean = true,
+    val digitGrouping: String = "off"
 )
 
 class SettingsRepository(private val context: Context) {
@@ -28,6 +30,8 @@ class SettingsRepository(private val context: Context) {
         val KEY_ROUNDING_MODE = stringPreferencesKey("rounding_mode")
         val KEY_PREFER_DECIMAL = booleanPreferencesKey("prefer_decimal")
         val KEY_DECIMAL_FORMAT = stringPreferencesKey("decimal_format")
+        val KEY_VIBRATE = booleanPreferencesKey("vibrate")
+        val KEY_DIGIT_GROUPING = stringPreferencesKey("digit_grouping")
     }
 
     val settingsFlow: Flow<CalculatorSettings> = context.dataStore.data.map { pref ->
@@ -36,7 +40,9 @@ class SettingsRepository(private val context: Context) {
             angleMode = pref[KEY_ANGLE_MODE] ?: "Deg",
             roundingMode = pref[KEY_ROUNDING_MODE] ?: "Norm_1",
             preferDecimal = pref[KEY_PREFER_DECIMAL] ?: false,
-            decimalFormat = pref[KEY_DECIMAL_FORMAT] ?: "locale"
+            decimalFormat = pref[KEY_DECIMAL_FORMAT] ?: "locale",
+            vibrate = pref[KEY_VIBRATE] ?: true,
+            digitGrouping = pref[KEY_DIGIT_GROUPING] ?: "off"
         )
     }
 
@@ -58,5 +64,13 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setDecimalFormat(format: String) {
         context.dataStore.edit { it[KEY_DECIMAL_FORMAT] = format }
+    }
+
+    suspend fun setVibrate(value: Boolean) {
+        context.dataStore.edit { it[KEY_VIBRATE] = value }
+    }
+
+    suspend fun setDigitGrouping(value: String) {
+        context.dataStore.edit { it[KEY_DIGIT_GROUPING] = value }
     }
 }

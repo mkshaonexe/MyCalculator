@@ -16,10 +16,14 @@ data class CalculatorContext(
     var onReloadApp: (() -> Unit)? = null,
     var onCloseApp: (() -> Unit)? = null,
     var onSetCalcMode: ((String) -> Unit)? = null,
-    var onSetSetupSetting: ((String) -> Unit)? = null
+    var onSetSetupSetting: ((String) -> Unit)? = null,
+    /** Opens one of the screens behind the MODE and CONST keys, by its name. */
+    var onOpenTool: ((String) -> Unit)? = null,
+    /** Keeps a line in history; the result is null for a line that was not solved. */
+    var onRecord: ((keys: List<String>, display: String, result: String?) -> Unit)? = null
 ) {
     fun toggleMode(target: String?) {
-        for (key in listOf("shift", "alpha", "STO")) {
+        for (key in listOf("shift", "alpha", "STO", "RCL")) {
             modes[key] = (key == target) && !(modes[key] ?: false)
         }
     }

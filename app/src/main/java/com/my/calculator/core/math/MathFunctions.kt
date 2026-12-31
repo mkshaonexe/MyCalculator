@@ -25,13 +25,42 @@ object MathFunctions {
         return rounded * factor
     }
 
-    fun sind(x: Double): Double = round(sin(Math.PI / 180.0 * x), 15)
-    fun cosd(x: Double): Double = round(cos(Math.PI / 180.0 * x), 15)
-    fun tand(x: Double): Double = round(tan(Math.PI / 180.0 * x), 15)
+    // Degrees, gradians and radians share the same rules: exact zeros stay zero, tan of a
+    // right angle is an error and very large angles are refused, as on a Casio.
+    fun sind(x: Double): Double = trig(x, Math.PI / 180.0, 9e9, ::kotlinSin)
+    fun cosd(x: Double): Double = trig(x, Math.PI / 180.0, 9e9, ::kotlinCos)
+    fun tand(x: Double): Double = tangent(x, 180.0, 9e9)
 
-    fun sing(x: Double): Double = round(sin(Math.PI / 200.0 * x), 15)
-    fun cosg(x: Double): Double = round(cos(Math.PI / 200.0 * x), 15)
-    fun tang(x: Double): Double = round(tan(Math.PI / 200.0 * x), 15)
+    fun sing(x: Double): Double = trig(x, Math.PI / 200.0, 1e10, ::kotlinSin)
+    fun cosg(x: Double): Double = trig(x, Math.PI / 200.0, 1e10, ::kotlinCos)
+    fun tang(x: Double): Double = tangent(x, 200.0, 1e10)
+
+    fun sin(x: Double): Double = trig(x, 1.0, 157_079_632.7, ::kotlinSin)
+    fun cos(x: Double): Double = trig(x, 1.0, 157_079_632.7, ::kotlinCos)
+    fun tan(x: Double): Double = tangent(x, Math.PI, 157_079_632.7)
+
+    private fun kotlinSin(x: Double): Double = kotlin.math.sin(x)
+    private fun kotlinCos(x: Double): Double = kotlin.math.cos(x)
+
+    private fun trig(x: Double, toRadians: Double, limit: Double, f: (Double) -> Double): Double {
+        if (abs(x) >= limit) CasioMath.fail("Angle too large")
+        // Whole turns are removed first, which is exact for degrees and gradians.
+        val radians = if (toRadians == 1.0) x else toRadians * (x % if (toRadians == Math.PI / 180.0) 360.0 else 400.0)
+        val value = f(radians)
+        // sin(π) is 1.2e-16 in binary; only angles that are not tiny themselves snap to 0.
+        if (toRadians != 1.0) return round(value, 15)
+        return if (abs(value) < 4e-16 * maxOf(1.0, abs(radians)) && abs(radians) > 1.0) 0.0 else value
+    }
+
+    private fun tangent(x: Double, halfTurn: Double, limit: Double): Double {
+        if (abs(x) >= limit) CasioMath.fail("Angle too large")
+        var r = x % halfTurn
+        if (r < 0) r += halfTurn
+        val tolerance = 1e-12 * maxOf(1.0, abs(x))
+        if (abs(r - halfTurn / 2) < tolerance) CasioMath.fail("tan is undefined here")
+        if (r < tolerance || halfTurn - r < tolerance) return 0.0
+        return kotlin.math.tan(Math.PI * (r / halfTurn))
+    }
 
     fun nthRootComplex(nVal: Double, input: MathValue): MathValue {
         val n = nVal.toInt()
@@ -60,43 +89,5 @@ object MathFunctions {
         } else {
             best
         }
-    }
-
-    // Lanczos Gamma function approximation for non-integer / negative values
-    fun gamma(z: Double): Double {
-        if (z < 0.5) {
-            // Reflection formula: Gamma(z) * Gamma(1-z) = pi / sin(pi * z)
-            val sinPiZ = sin(Math.PI * z)
-            if (sinPiZ == 0.0) return Double.NaN
-            return Math.PI / (sinPiZ * gamma(1.0 - z))
-        }
-        val p = doubleArrayOf(
-            676.5203681218851,
-            -1259.1392167224028,
-            771.32342877765313,
-            -176.61502916214059,
-            12.507343278686905,
-            -0.138571095831109,
-            9.9843695780195716e-6,
-            1.5056327351493116e-7
-        )
-        val zm1 = z - 1.0
-        var x = 0.99999999999980993
-        for (i in p.indices) {
-            x += p[i] / (zm1 + (i + 1))
-        }
-        val t = zm1 + p.size - 0.5
-        return sqrt(2.0 * Math.PI) * t.pow(zm1 + 0.5) * exp(-t) * x
-    }
-
-    fun factorial(v: Double): Double {
-        if (v < 0.0 && v == floor(v)) return Double.NaN
-        if (v >= 0.0 && v == floor(v) && v <= 170.0) {
-            val n = v.toInt()
-            var res = 1.0
-            for (i in 2..n) res *= i
-            return res
-        }
-        return gamma(v + 1.0)
     }
 }

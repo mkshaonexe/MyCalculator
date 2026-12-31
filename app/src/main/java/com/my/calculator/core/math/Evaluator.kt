@@ -17,8 +17,8 @@ class Evaluator(
             }
             is IdentifierNode -> evaluateIdentifier(node.name)
             is UnaryOpNode -> evaluateUnary(node.op, node.expr)
-            is BinaryOpNode -> evaluateBinary(node.op, node.left, node.right)
-            is FunctionCallNode -> evaluateFunction(node.name, node.args)
+            is BinaryOpNode -> CasioMath.checked(evaluateBinary(node.op, node.left, node.right))
+            is FunctionCallNode -> CasioMath.checked(evaluateFunction(node.name, node.args))
             is MatrixIndexNode -> {
                 val targetVal = evaluate(node.target)
                 val indexVal = evaluate(node.index)
@@ -33,7 +33,8 @@ class Evaluator(
             "PI", "pi" -> MathValue.Real(Math.PI)
             "i" -> MathValue.Cx(0.0, 1.0)
             "e", "E" -> MathValue.Real(Math.E)
-            "error", "undefined" -> throw IllegalArgumentException("Evaluation error: '$name'")
+            "error" -> throw IllegalArgumentException("Evaluation error: '$name'")
+            "undefined" -> CasioMath.fail("No previous answer")
             else -> {
                 scope[name]
                     ?: if (name == "X" || name == "x") MathValue.Real(0.0)
@@ -50,7 +51,7 @@ class Evaluator(
                 is MathValue.Cx -> MathValue.Cx(-v.re, -v.im)
             }
             UnaryOp.FACTORIAL -> when (v) {
-                is MathValue.Real -> MathValue.Real(MathFunctions.factorial(v.value))
+                is MathValue.Real -> MathValue.Real(CasioMath.factorial(v.value))
                 is MathValue.Cx -> throw IllegalArgumentException("Factorial not supported for complex numbers")
             }
         }
@@ -62,17 +63,12 @@ class Evaluator(
 
         if (a is MathValue.Real && b is MathValue.Real) {
             return when (op) {
-                BinaryOp.ADD -> MathValue.Real(a.value + b.value)
-                BinaryOp.SUBTRACT -> MathValue.Real(a.value - b.value)
+                BinaryOp.ADD -> MathValue.Real(CasioMath.add(a.value, b.value))
+                BinaryOp.SUBTRACT -> MathValue.Real(CasioMath.add(a.value, -b.value))
                 BinaryOp.MULTIPLY -> MathValue.Real(a.value * b.value)
                 BinaryOp.DIVIDE -> MathValue.Real(a.value / b.value)
-                BinaryOp.POWER -> {
-                    if (a.value >= 0.0 || b.value == floor(b.value)) {
-                        MathValue.Real(a.value.pow(b.value))
-                    } else {
-                        ComplexMath.pow(toCx(a), toCx(b))
-                    }
-                }
+                BinaryOp.POWER -> CasioMath.realPow(a.value, b.value)?.let { MathValue.Real(it) }
+                    ?: ComplexMath.pow(toCx(a), toCx(b))
             }
         }
 
@@ -89,11 +85,44 @@ class Evaluator(
 
     private fun evaluateFunction(name: String, args: List<AstNode>): MathValue {
         val evaluatedArgs = args.map { evaluate(it) }
+        val needed = when (name) {
+            "ran" -> 0
+            "nCr", "nPr", "nthRootComplex", "round_significant", "roundSignificant",
+            "pold", "polg", "pol", "recd", "recg", "rec" -> 2
+            else -> 1
+        }
+        // "sin()" or "Pol(3)" is a line that was not finished.
+        if (evaluatedArgs.size < needed) throw IllegalArgumentException("'$name' is missing a value")
 
         return when (name) {
+            "nCr" -> MathValue.Real(CasioMath.nCr(toDouble(evaluatedArgs[0]), toDouble(evaluatedArgs[1])))
+            "nPr" -> MathValue.Real(CasioMath.nPr(toDouble(evaluatedArgs[0]), toDouble(evaluatedArgs[1])))
+            "abs" -> when (val arg = evaluatedArgs[0]) {
+                is MathValue.Real -> MathValue.Real(abs(arg.value))
+                is MathValue.Cx -> MathValue.Real(ComplexMath.abs(arg))
+            }
+            "sqrt" -> MathFunctions.nthRootComplex(2.0, evaluatedArgs[0])
+            "ran" -> MathValue.Real(kotlin.random.Random.nextInt(1000) / 1000.0)
+            "asind" -> MathValue.Real(Math.toDegrees(asin(unitRange(evaluatedArgs[0]))))
+            "acosd" -> MathValue.Real(Math.toDegrees(acos(unitRange(evaluatedArgs[0]))))
+            "atand" -> MathValue.Real(Math.toDegrees(atan(toDouble(evaluatedArgs[0]))))
+            "asing" -> MathValue.Real(asin(unitRange(evaluatedArgs[0])) * 200.0 / Math.PI)
+            "acosg" -> MathValue.Real(acos(unitRange(evaluatedArgs[0])) * 200.0 / Math.PI)
+            "atang" -> MathValue.Real(atan(toDouble(evaluatedArgs[0])) * 200.0 / Math.PI)
+            // Pol gives r and Rec gives x inside a larger expression, as on a Casio.
+            "pold", "polg", "pol" -> MathValue.Real(hypot(toDouble(evaluatedArgs[0]), toDouble(evaluatedArgs[1])))
+            "recd", "recg", "rec" -> {
+                val angle = evaluatedArgs[1]
+                val cos = when (name) {
+                    "recd" -> MathFunctions.cosd(toDouble(angle))
+                    "recg" -> MathFunctions.cosg(toDouble(angle))
+                    else -> MathFunctions.cos(toDouble(angle))
+                }
+                MathValue.Real(toDouble(evaluatedArgs[0]) * cos)
+            }
             "sin" -> {
                 val arg = evaluatedArgs[0]
-                if (arg is MathValue.Real) MathValue.Real(sin(arg.value))
+                if (arg is MathValue.Real) MathValue.Real(MathFunctions.sin(arg.value))
                 else {
                     val c = toCx(arg)
                     // sin(a + bi) = sin(a)cosh(b) + i cos(a)sinh(b)
@@ -102,7 +131,7 @@ class Evaluator(
             }
             "cos" -> {
                 val arg = evaluatedArgs[0]
-                if (arg is MathValue.Real) MathValue.Real(cos(arg.value))
+                if (arg is MathValue.Real) MathValue.Real(MathFunctions.cos(arg.value))
                 else {
                     val c = toCx(arg)
                     // cos(a + bi) = cos(a)cosh(b) - i sin(a)sinh(b)
@@ -111,7 +140,7 @@ class Evaluator(
             }
             "tan" -> {
                 val arg = evaluatedArgs[0]
-                if (arg is MathValue.Real) MathValue.Real(tan(arg.value))
+                if (arg is MathValue.Real) MathValue.Real(MathFunctions.tan(arg.value))
                 else {
                     val sinV = evaluateFunction("sin", listOf(args[0]))
                     val cosV = evaluateFunction("cos", listOf(args[0]))
@@ -257,6 +286,12 @@ class Evaluator(
             }
             else -> throw IllegalArgumentException("Unknown function '$name'")
         }
+    }
+
+    private fun unitRange(v: MathValue): Double {
+        val x = toDouble(v)
+        if (abs(x) > 1.0) CasioMath.fail("Needs a value from -1 to 1")
+        return x
     }
 
     private fun toCx(v: MathValue): MathValue.Cx = when (v) {

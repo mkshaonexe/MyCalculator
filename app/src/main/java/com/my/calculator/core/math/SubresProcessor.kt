@@ -1,5 +1,7 @@
 package com.my.calculator.core.math
 
+import kotlin.math.abs
+
 object SubresProcessor {
 
     fun process(
@@ -50,99 +52,112 @@ object SubresProcessor {
         return res
     }
 
+    /** Five-point central difference: exact for polynomials up to degree 4. */
     fun derivate(
         eq: String,
         xExpr: String,
         evalFunction: (String, Map<String, MathValue>) -> MathValue
     ): MathValue {
-        val xVal = evalFunction(xExpr, emptyMap())
-        val xDouble = when (xVal) {
-            is MathValue.Real -> xVal.value
-            is MathValue.Cx -> xVal.re
-        }
-        val h = 7e-4
-        val yMin = evalFunction(eq, mapOf("X" to MathValue.Real(xDouble - h)))
-        val yMax = evalFunction(eq, mapOf("X" to MathValue.Real(xDouble + h)))
-
-        return if (yMin is MathValue.Real && yMax is MathValue.Real) {
-            MathValue.Real((yMax.value - yMin.value) / (2.0 * h))
-        } else {
-            val ca = toCx(yMax)
-            val cb = toCx(yMin)
-            val diff = ComplexMath.sub(ca, cb)
-            MathValue.Cx(diff.re / (2.0 * h), diff.im / (2.0 * h))
-        }
+        val x = realPart(evalFunction(xExpr, emptyMap()))
+        val h = 1e-3 * maxOf(1.0, abs(x))
+        fun at(point: Double) = toCx(evalFunction(eq, mapOf("X" to MathValue.Real(point))))
+        val far = ComplexMath.sub(at(x - 2 * h), at(x + 2 * h))
+        val near = ComplexMath.sub(at(x + h), at(x - h))
+        val re = (far.re + 8 * near.re) / (12 * h)
+        val im = (far.im + 8 * near.im) / (12 * h)
+        return result(tidy(re), tidy(im))
     }
 
+    /**
+     * Adaptive Gauss-Kronrod quadrature, the same family of method a Casio uses. The interval
+     * ends are never evaluated, so integrals such as ln x from 0 work.
+     */
     fun integrate(
         eq: String,
         aExpr: String,
         bExpr: String,
         evalFunction: (String, Map<String, MathValue>) -> MathValue
     ): MathValue {
-        val aVal = evalFunction(aExpr, emptyMap())
-        val bVal = evalFunction(bExpr, emptyMap())
-        val xMin = when (aVal) {
-            is MathValue.Real -> aVal.value
-            is MathValue.Cx -> aVal.re
-        }
-        val xMax = when (bVal) {
-            is MathValue.Real -> bVal.value
-            is MathValue.Cx -> bVal.re
-        }
+        val a = realPart(evalFunction(aExpr, emptyMap()))
+        val b = realPart(evalFunction(bExpr, emptyMap()))
 
-        val nSteps = 50_000
-        val h = (xMax - xMin) / nSteps
+        val ast = Parser(Tokenizer(eq).tokenize()).parse()
+        val scope = HashMap<String, MathValue>(2)
+        val evaluator = Evaluator(scope = scope)
 
-        val tokens = Tokenizer(eq).tokenize()
-        val ast = Parser(tokens).parse()
+        class Piece(val from: Double, val to: Double, val re: Double, val im: Double, val error: Double)
 
-        var sumReal = 0.0
-        var sumIm = 0.0
-        var hasComplex = false
-
-        var y0Real = 0.0
-        var y0Im = 0.0
-        var ynReal = 0.0
-        var ynIm = 0.0
-
-        // Reuse a single scope map and Evaluator across 50,001 steps (eliminates ~100k allocations).
-        val scopeMap = HashMap<String, MathValue>(2)
-        val evaluator = Evaluator(scope = scopeMap)
-
-        for (i in 0..nSteps) {
-            scopeMap["X"] = MathValue.Real(xMin + i * h)
-            val y = evaluator.evaluate(ast)
-            when (y) {
-                is MathValue.Real -> {
-                    sumReal += y.value
-                    if (i == 0) y0Real = y.value
-                    if (i == nSteps) ynReal = y.value
-                }
-                is MathValue.Cx -> {
-                    hasComplex = true
-                    sumReal += y.re
-                    sumIm += y.im
-                    if (i == 0) { y0Real = y.re; y0Im = y.im }
-                    if (i == nSteps) { ynReal = y.re; ynIm = y.im }
+        fun quadrature(from: Double, to: Double): Piece {
+            val mid = (from + to) / 2
+            val half = (to - from) / 2
+            var kr = 0.0
+            var ki = 0.0
+            var gr = 0.0
+            var gi = 0.0
+            for (i in KRONROD_NODES.indices) {
+                val offsets = if (KRONROD_NODES[i] == 0.0) doubleArrayOf(0.0)
+                else doubleArrayOf(-KRONROD_NODES[i], KRONROD_NODES[i])
+                for (t in offsets) {
+                    scope["X"] = MathValue.Real(mid + half * t)
+                    val y = toCx(evaluator.evaluate(ast))
+                    kr += KRONROD_WEIGHTS[i] * y.re
+                    ki += KRONROD_WEIGHTS[i] * y.im
+                    if (i % 2 == 1) {
+                        gr += GAUSS_WEIGHTS[i / 2] * y.re
+                        gi += GAUSS_WEIGHTS[i / 2] * y.im
+                    }
                 }
             }
+            return Piece(from, to, kr * half, ki * half, (abs(kr - gr) + abs(ki - gi)) * abs(half))
         }
 
-        val finalReal = (sumReal - 0.5 * y0Real - 0.5 * ynReal) * h
-        val roundedReal = MathFunctions.roundSignificant(finalReal, 10)
-
-        return if (hasComplex) {
-            val finalIm = (sumIm - 0.5 * y0Im - 0.5 * ynIm) * h
-            val roundedIm = MathFunctions.roundSignificant(finalIm, 10)
-            MathValue.Cx(roundedReal, roundedIm)
-        } else {
-            MathValue.Real(roundedReal)
+        val pieces = mutableListOf(quadrature(a, b))
+        while (pieces.size < MAX_PIECES) {
+            val total = pieces.sumOf { abs(it.re) + abs(it.im) }
+            if (pieces.sumOf { it.error } <= 1e-13 * maxOf(1.0, total)) break
+            val worst = pieces.indices.maxByOrNull { pieces[it].error } ?: break
+            val piece = pieces.removeAt(worst)
+            val mid = (piece.from + piece.to) / 2
+            pieces.add(quadrature(piece.from, mid))
+            pieces.add(quadrature(mid, piece.to))
         }
+
+        val re = pieces.sumOf { it.re }
+        val im = pieces.sumOf { it.im }
+        // A large remaining error means the integral does not exist, e.g. 1/x across 0.
+        if (pieces.sumOf { it.error } > 1e-5 * maxOf(1.0, abs(re) + abs(im))) {
+            CasioMath.fail("Integral does not converge")
+        }
+        return result(tidy(re), tidy(im))
+    }
+
+    private fun tidy(v: Double): Double =
+        if (abs(v) < 1e-11) 0.0 else MathFunctions.roundSignificant(v, 11)
+
+    private fun result(re: Double, im: Double): MathValue =
+        if (im == 0.0) MathValue.Real(re) else MathValue.Cx(re, im)
+
+    private fun realPart(v: MathValue): Double = when (v) {
+        is MathValue.Real -> v.value
+        is MathValue.Cx -> v.re
     }
 
     private fun toCx(v: MathValue): MathValue.Cx = when (v) {
         is MathValue.Real -> MathValue.Cx(v.value, 0.0)
         is MathValue.Cx -> v
     }
+
+    private const val MAX_PIECES = 200
+
+    private val KRONROD_NODES = doubleArrayOf(
+        0.991455371120812639, 0.949107912342758525, 0.864864423359769073, 0.741531185599394440,
+        0.586087235467691130, 0.405845151377397167, 0.207784955007898468, 0.0
+    )
+    private val KRONROD_WEIGHTS = doubleArrayOf(
+        0.022935322010529225, 0.063092092629978553, 0.104790010322250184, 0.140653259715525919,
+        0.169004726639267903, 0.190350578064785410, 0.204432940075298892, 0.209482141084727828
+    )
+    private val GAUSS_WEIGHTS = doubleArrayOf(
+        0.129484966168869693, 0.279705391489276668, 0.381830050505118945, 0.417959183673469388
+    )
 }

@@ -1,6 +1,6 @@
 # Privacy Policy — My Calculator
 
-**Effective Date:** December 29, 2026  
+**Effective Date:** January 1, 2027  
 **Developer:** MK Shaon Labs  
 **App Name:** My Calculator  
 **Package ID:** `com.mycalculatorai`  
@@ -20,11 +20,16 @@ My Calculator is a simple, free, offline scientific calculator. Anyone can insta
 
 ## Local Storage
 
-The app stores only basic preferences locally on your device (such as decimal format, angle mode, and rounding mode) using Android DataStore so your calculator remembers your settings. This data never leaves your device and is automatically deleted when you uninstall the app or clear its storage.
+The app stores the following locally on your device so that it works like a real calculator:
+
+- preferences such as decimal format, angle mode and rounding mode (Android DataStore)
+- your calculation history (up to 200 lines), memory values, the last answer and the line you were typing, in the app's private storage
+
+This data never leaves your device. You can delete history entries from the History screen, and everything is deleted when you uninstall the app or clear its storage.
 
 ## External Links
 
-The Settings screen contains optional links to open your email app, this Privacy Policy page, and open-source license information. Those links only open when you tap them and are handled by your device's browser or email app.
+The Settings screen contains optional links to open your email app, this Privacy Policy page, and open-source license information. "Report a problem" opens your email app with a draft that includes the app version, Android version and phone model; you can edit or delete any of it, and nothing is sent unless you send it. Those links only open when you tap them and are handled by your device's browser or email app.
 
 ## Children's Privacy
 

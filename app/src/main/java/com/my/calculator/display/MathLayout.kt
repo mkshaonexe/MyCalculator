@@ -1,6 +1,7 @@
 package com.my.calculator.display
 
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.Typeface
 import kotlin.math.max
 
@@ -17,6 +18,19 @@ data class LayoutBox(
     var fontSize: Float = 0f
 )
 
+/** Where the cursor is, relative to the top left corner of the measured root box. */
+data class CursorRect(val x: Float, val y: Float, val height: Float)
+
+fun LayoutBox.cursorRect(originX: Float = 0f, originY: Float = 0f): CursorRect? {
+    val left = originX + x
+    val top = originY + y
+    if (node is DisplayNode.Cursor) return CursorRect(left, top, height)
+    for (child in children) {
+        child.cursorRect(left, top)?.let { return it }
+    }
+    return null
+}
+
 class MathMeasurer(
     private val regularTypeface: Typeface,
     private val italicTypeface: Typeface,
@@ -26,6 +40,15 @@ class MathMeasurer(
         typeface = regularTypeface
         textSize = rootFontSizePx
         color = 0xFF3F4266.toInt()
+    }
+
+    /** Height of the middle of a digit above the baseline: fraction bars sit on this line. */
+    private fun mathAxis(fontSize: Float): Float {
+        scratchPaint.typeface = regularTypeface
+        scratchPaint.textSize = fontSize
+        val bounds = Rect()
+        scratchPaint.getTextBounds("0", 0, 1, bounds)
+        return -bounds.top / 2f
     }
 
     fun measure(node: DisplayNode, fontSize: Float = rootFontSizePx): LayoutBox {
@@ -45,9 +68,11 @@ class MathMeasurer(
                 LayoutBox(node, width = w, height = baseHeight, ascent = baseAscent, descent = baseDescent, fontSize = fontSize)
             }
             is DisplayNode.Placeholder -> {
-                scratchPaint.typeface = regularTypeface
-                scratchPaint.textSize = fontSize
                 val w = scratchPaint.measureText("▯")
+                LayoutBox(node, width = w, height = baseHeight, ascent = baseAscent, descent = baseDescent, fontSize = fontSize)
+            }
+            is DisplayNode.Bracket -> {
+                val w = scratchPaint.measureText("(")
                 LayoutBox(node, width = w, height = baseHeight, ascent = baseAscent, descent = baseDescent, fontSize = fontSize)
             }
             is DisplayNode.Cursor -> {
@@ -55,6 +80,12 @@ class MathMeasurer(
             }
             is DisplayNode.LineBreak -> {
                 LayoutBox(node, width = 0f, height = baseHeight, ascent = baseAscent, descent = baseDescent, fontSize = fontSize)
+            }
+            is DisplayNode.Small -> {
+                val content = measure(node.content, 0.72f * fontSize)
+                val box = LayoutBox(node, width = content.width, height = content.height, ascent = content.ascent, descent = content.descent, fontSize = fontSize)
+                box.children.add(content)
+                box
             }
             is DisplayNode.Frac -> {
                 val fracFontSize = 0.667f * rem
@@ -75,9 +106,39 @@ class MathMeasurer(
                 bottomBox.y = topBox.height + barThickness + 2 * gap
 
                 val totalH = bottomBox.y + bottomBox.height
-                val box = LayoutBox(node, width = totalW, height = totalH, ascent = totalH / 2f, descent = totalH / 2f, fontSize = fontSize)
+                // The bar is level with the middle of the digits beside the fraction.
+                val ascent = topBox.height + gap + barThickness / 2f + mathAxis(fontSize)
+                val box = LayoutBox(node, width = totalW, height = totalH, ascent = ascent, descent = totalH - ascent, fontSize = fontSize)
                 box.children.add(topBox)
                 box.children.add(bottomBox)
+                box
+            }
+            is DisplayNode.Integral -> {
+                val limitSize = 0.6f * rem
+                val body = measure(node.body, fontSize)
+                val lower = measure(node.lower, limitSize)
+                val upper = measure(node.upper, limitSize)
+                val axis = mathAxis(fontSize)
+                val gap = 0.1f * rem
+                val height = max(
+                    upper.height + lower.height + gap,
+                    max(2 * (body.ascent - axis), 2 * (body.descent + axis))
+                )
+                val signWidth = 0.45f * fontSize
+                val limitWidth = max(upper.width, lower.width) + gap
+                val ascent = height / 2f + axis
+
+                upper.x = signWidth
+                upper.y = 0f
+                lower.x = signWidth
+                lower.y = height - lower.height
+                body.x = signWidth + limitWidth
+                body.y = ascent - body.ascent
+
+                val box = LayoutBox(node, width = body.x + body.width + gap, height = height, ascent = ascent, descent = height - ascent, fontSize = fontSize)
+                box.children.add(body)
+                box.children.add(lower)
+                box.children.add(upper)
                 box
             }
             is DisplayNode.Sqrt -> {
@@ -149,56 +210,111 @@ class MathMeasurer(
                 box.children.add(expBox)
                 box
             }
-            is DisplayNode.Row -> {
-                var curX = 0f
-                var curY = 0f
-                var maxWidth = 0f
-                var lineMaxAscent = baseAscent
-                var lineMaxDescent = baseDescent
-                val allChildren = mutableListOf<LayoutBox>()
-                val lineChildren = mutableListOf<LayoutBox>()
-                var isFirstLine = true
-                var rootAscent = baseAscent
+            is DisplayNode.Row -> measureRow(node, fontSize, baseAscent, baseDescent)
+        }
+    }
 
-                fun flushLine() {
-                    for (cb in lineChildren) {
-                        cb.y = curY + lineMaxAscent - cb.ascent
-                    }
-                    if (isFirstLine) {
-                        rootAscent = lineMaxAscent
-                        isFirstLine = false
-                    }
-                    maxWidth = max(maxWidth, curX)
-                    curY += lineMaxAscent + lineMaxDescent
-                    curX = 0f
-                    lineMaxAscent = baseAscent
-                    lineMaxDescent = baseDescent
-                    lineChildren.clear()
-                }
+    private fun measureRow(node: DisplayNode.Row, fontSize: Float, baseAscent: Float, baseDescent: Float): LayoutBox {
+        val lines = mutableListOf(mutableListOf<LayoutBox>())
+        for (child in node.children) {
+            when {
+                child is DisplayNode.LineBreak -> lines.add(mutableListOf())
+                child is DisplayNode.Text && child.text.any { it == '(' || it == ')' } ->
+                    splitBrackets(child).forEach { lines.last().add(measure(it, fontSize)) }
+                else -> lines.last().add(measure(child, fontSize))
+            }
+        }
+        // A trailing line break does not open an empty line.
+        if (lines.size > 1 && lines.last().isEmpty()) lines.removeAt(lines.lastIndex)
 
-                for (ch in node.children) {
-                    if (ch is DisplayNode.LineBreak) {
-                        flushLine()
-                        continue
-                    }
-                    val cb = measure(ch, fontSize)
-                    cb.x = curX
-                    curX += cb.width
-                    lineMaxAscent = max(lineMaxAscent, cb.ascent)
-                    lineMaxDescent = max(lineMaxDescent, cb.descent)
-                    lineChildren.add(cb)
-                    allChildren.add(cb)
-                }
+        val box = LayoutBox(node, fontSize = fontSize)
+        var curY = 0f
+        var maxWidth = 0f
+        var rootAscent = baseAscent
+        lines.forEachIndexed { index, line ->
+            stretchBrackets(line, baseAscent, baseDescent)
+            raiseExponents(line, baseAscent)
+            var curX = 0f
+            var lineAscent = baseAscent
+            var lineDescent = baseDescent
+            for (cb in line) {
+                cb.x = curX
+                curX += cb.width
+                lineAscent = max(lineAscent, cb.ascent)
+                lineDescent = max(lineDescent, cb.descent)
+            }
+            for (cb in line) cb.y = curY + lineAscent - cb.ascent
+            if (index == 0) rootAscent = lineAscent
+            maxWidth = max(maxWidth, curX)
+            curY += lineAscent + lineDescent
+            if (index < lines.lastIndex) curY += 0.15f * fontSize
+            box.children.addAll(line)
+        }
 
-                if (lineChildren.isNotEmpty() || allChildren.isEmpty()) {
-                    flushLine()
-                }
+        box.width = maxWidth
+        box.height = curY
+        box.ascent = rootAscent
+        box.descent = max(0f, curY - rootAscent)
+        return box
+    }
 
-                val totalH = curY
-                val rootDescent = max(0f, totalH - rootAscent)
-                val box = LayoutBox(node, width = maxWidth, height = totalH, ascent = rootAscent, descent = rootDescent, fontSize = fontSize)
-                box.children.addAll(allChildren)
-                box
+    private fun splitBrackets(node: DisplayNode.Text): List<DisplayNode> {
+        val parts = mutableListOf<DisplayNode>()
+        var start = 0
+        node.text.forEachIndexed { i, c ->
+            if (c == '(' || c == ')') {
+                if (i > start) parts.add(node.copy(text = node.text.substring(start, i)))
+                parts.add(DisplayNode.Bracket(open = c == '('))
+                start = i + 1
+            }
+        }
+        if (start < node.text.length) parts.add(node.copy(text = node.text.substring(start)))
+        return parts
+    }
+
+    /** Gives each bracket the height of the content up to its partner (or the end of the line). */
+    private fun stretchBrackets(line: List<LayoutBox>, baseAscent: Float, baseDescent: Float) {
+        fun stretch(from: Int, to: Int, brackets: List<Int>) {
+            var ascent = baseAscent
+            var descent = baseDescent
+            for (i in from until to) {
+                val cb = line[i]
+                if (cb.node is DisplayNode.SupScript || cb.node is DisplayNode.SubScript) continue
+                ascent = max(ascent, cb.ascent)
+                descent = max(descent, cb.descent)
+            }
+            for (i in brackets) {
+                line[i].ascent = ascent
+                line[i].descent = descent
+                line[i].height = ascent + descent
+            }
+        }
+
+        val open = ArrayDeque<Int>()
+        line.forEachIndexed { i, cb ->
+            val bracket = cb.node as? DisplayNode.Bracket ?: return@forEachIndexed
+            if (bracket.open) {
+                open.addLast(i)
+            } else {
+                val partner = open.removeLastOrNull()
+                if (partner == null) stretch(0, i, listOf(i)) else stretch(partner + 1, i, listOf(partner, i))
+            }
+        }
+        while (open.isNotEmpty()) {
+            val i = open.removeLast()
+            stretch(i + 1, line.size, listOf(i))
+        }
+    }
+
+    /** An exponent after a tall bracket or fraction goes to its top, not to its middle. */
+    private fun raiseExponents(line: List<LayoutBox>, baseAscent: Float) {
+        for (i in 1 until line.size) {
+            val cb = line[i]
+            if (cb.node !is DisplayNode.SupScript) continue
+            val extra = line[i - 1].ascent - baseAscent
+            if (extra > 0f && line[i - 1].node !is DisplayNode.SupScript) {
+                cb.ascent += extra
+                cb.height += extra
             }
         }
     }

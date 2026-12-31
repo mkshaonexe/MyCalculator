@@ -1,5 +1,10 @@
 package com.my.calculator.core.math
 
+/**
+ * Operator priority follows the Casio fx-991ES PLUS, from strongest to weakest:
+ * postfix (x!), power, negative sign, implied multiplication (2π, 2(3)), nCr / nPr,
+ * × ÷, + −. Closing brackets that are missing at the end of a line or a template are optional.
+ */
 class Parser(private val tokens: List<Token>) {
     private var current = 0
 
@@ -27,18 +32,37 @@ class Parser(private val tokens: List<Token>) {
     }
 
     private fun parseMultiplicative(): AstNode {
-        var expr = parseUnaryMinus()
+        var expr = parseCombinatorics()
         while (!isAtEnd()) {
-            if (match(TokenType.STAR)) {
-                expr = BinaryOpNode(BinaryOp.MULTIPLY, expr, parseUnaryMinus())
-            } else if (match(TokenType.SLASH)) {
-                expr = BinaryOpNode(BinaryOp.DIVIDE, expr, parseUnaryMinus())
-            } else if (canStartPrimary(peek())) {
-                // Implicit multiplication
-                expr = BinaryOpNode(BinaryOp.MULTIPLY, expr, parseUnaryMinus())
-            } else {
-                break
+            expr = when {
+                match(TokenType.STAR) -> BinaryOpNode(BinaryOp.MULTIPLY, expr, parseCombinatorics())
+                match(TokenType.SLASH) -> BinaryOpNode(BinaryOp.DIVIDE, expr, parseCombinatorics())
+                else -> break
             }
+        }
+        return expr
+    }
+
+    private fun parseCombinatorics(): AstNode {
+        var expr = parseImplied()
+        while (!isAtEnd()) {
+            expr = when {
+                match(TokenType.CHOOSE) -> FunctionCallNode("nCr", listOf(expr, parseImplied()))
+                match(TokenType.PERMUTE) -> FunctionCallNode("nPr", listOf(expr, parseImplied()))
+                else -> break
+            }
+        }
+        return expr
+    }
+
+    private fun parseImplied(): AstNode {
+        var expr = parseUnaryMinus()
+        while (!isAtEnd() && canStartPrimary(peek())) {
+            // "1.2.3" must not silently become 1.2 × 0.3.
+            if (previous().type == TokenType.NUMBER && peek().type == TokenType.NUMBER) {
+                throw IllegalArgumentException("Two numbers in a row at position ${peek().position}")
+            }
+            expr = BinaryOpNode(BinaryOp.MULTIPLY, expr, parsePower())
         }
         return expr
     }
@@ -70,6 +94,8 @@ class Parser(private val tokens: List<Token>) {
     }
 
     private fun parsePrimary(): AstNode {
+        // advance() stands still at the end, so "sin(" or "5+" would recurse for ever.
+        if (isAtEnd()) throw IllegalArgumentException("Unexpected end of line")
         val t = advance()
         return when (t.type) {
             TokenType.NUMBER -> NumberNode(t.numberValue)
@@ -82,7 +108,7 @@ class Parser(private val tokens: List<Token>) {
                             args.add(parseExpression())
                         } while (match(TokenType.COMMA))
                     }
-                    consume(TokenType.RPAREN, "Expected ')' after function arguments")
+                    closeBracket()
                     FunctionCallNode(t.text, args)
                 } else {
                     IdentifierNode(t.text)
@@ -90,7 +116,7 @@ class Parser(private val tokens: List<Token>) {
             }
             TokenType.LPAREN -> {
                 val expr = parseExpression()
-                consume(TokenType.RPAREN, "Expected ')' after expression")
+                closeBracket()
                 expr
             }
             TokenType.LBRACKET -> {
@@ -106,6 +132,13 @@ class Parser(private val tokens: List<Token>) {
             }
             else -> throw IllegalArgumentException("Unexpected token '${t.text}' at position ${t.position}")
         }
+    }
+
+    /** ")" may be left out before "=", before the end of a template box and before ",". */
+    private fun closeBracket() {
+        if (match(TokenType.RPAREN)) return
+        if (isAtEnd() || peek().type == TokenType.RBRACKET || peek().type == TokenType.COMMA) return
+        throw IllegalArgumentException("Expected ')' at position ${peek().position}")
     }
 
     private fun canStartPrimary(t: Token): Boolean {
@@ -141,7 +174,7 @@ class Parser(private val tokens: List<Token>) {
 
     private fun peek(): Token = tokens[current]
 
-    private fun previous(): Token = tokens[current - 1]
+    private fun previous(): Token = tokens[(current - 1).coerceAtLeast(0)]
 
     private fun consume(type: TokenType, message: String): Token {
         if (check(type)) return advance()

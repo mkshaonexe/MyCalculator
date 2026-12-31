@@ -88,20 +88,24 @@ object NumberFormatter {
         if (num.isInfinite()) return if (num > 0) "Infinity" else "-Infinity"
 
         if (formatAs == "fraction") {
-            val resultingFraction = ContinuedFraction.decimalToContinuedFraction(num, epsilon).second
-            val len = resultingFraction.first.toString().length + resultingFraction.second.toString().length
-            if (resultingFraction.second != 1L && len <= 9) {
-                return "<span class=\"frac_wrapper\"><span class=\"frac_top\">${resultingFraction.first}</span><span class=\"frac_bottom\">${resultingFraction.second}</span></span>"
+            if (abs(num) < 1e10) {
+                val tolerance = maxOf(epsilon, 1e-14 * abs(num))
+                val resultingFraction = ContinuedFraction.decimalToContinuedFraction(num, tolerance).second
+                val len = resultingFraction.first.toString().length + resultingFraction.second.toString().length
+                if (resultingFraction.second > 1L && len <= 9) {
+                    return fraction("${resultingFraction.first}", "${resultingFraction.second}")
+                }
+                // √2/2, 3√2 and 2π/3, as a Casio shows them.
+                if (roundingMode.startsWith("Norm") && resultingFraction.second != 1L) {
+                    ExactForm.of(num)?.let { return it }
+                }
             }
         } else if (formatAs == "sexagesimal") {
-            val sexaD = floor(num).toLong()
-            val sexaM = floor((num - sexaD) * 60).toLong()
-            val sexaS = round((num - sexaD - sexaM.toDouble() / 60.0) * 3600.0 * 100.0) / 100.0
-            val sexaSStr = if (sexaS % 1.0 == 0.0) sexaS.toLong().toString() else sexaS.toString()
-            return "${sexaD}°${sexaM}′${sexaSStr}‴"
+            return sexagesimal(num)
         } else if (formatAs.startsWith("eng")) {
             val engLevel = formatAs.substring(3).toIntOrNull() ?: 4
-            val thisExponent = (floor(log10(num) / 3.0).toInt() + engLevel - 4) * 3
+            val magnitude = if (num == 0.0) 0 else floor(log10(abs(num)) / 3.0).toInt()
+            val thisExponent = if (num == 0.0) 0 else (magnitude + engLevel - 4) * 3
             val thisFactor = 10.0.pow(thisExponent.toDouble())
             var resNumber = num / thisFactor
 
@@ -110,7 +114,16 @@ object NumberFormatter {
                 decimalPlaces = roundingMode[4].digitToInt()
             }
             resNumber = MathFunctions.round(resNumber, decimalPlaces)
-            return localeNumber(resNumber, userLang, 10) + "<span class=\"pow10\">×⒑</span><span class=\"pow_top\">$thisExponent</span>"
+            return localeNumber(resNumber, userLang, 10) + powerOfTen("$thisExponent")
+        }
+
+        // Sci n: always scientific notation with n significant digits (Sci 0 means 10).
+        if (roundingMode.startsWith("Sci") && roundingMode.length >= 5 && roundingMode[4].isDigit()) {
+            val digits = roundingMode[4].digitToInt().let { if (it == 0) 10 else it }
+            if (num == 0.0) return "0" + powerOfTen("0")
+            val parts = java.lang.String.format(Locale.US, "%.${digits - 1}E", num).split("E")
+            val coefficient = if (userLang.startsWith("de")) parts[0].replace('.', ',') else parts[0]
+            return coefficient + powerOfTen("${parts[1].toInt()}")
         }
 
         if (roundingMode.startsWith("Fix") && roundingMode.length >= 5 && roundingMode[4].isDigit()) {
@@ -127,10 +140,27 @@ object NumberFormatter {
             val (coeff, exp) = toExponential9(num)
             val cleanExp = if (exp.startsWith("+")) exp.substring(1) else exp
             val coeffDouble = coeff.toDoubleOrNull() ?: 0.0
-            return localeNumber(coeffDouble, userLang, 10) + "<span class=\"pow10\">×⒑</span><span class=\"pow_top\">$cleanExp</span>"
+            return localeNumber(coeffDouble, userLang, 10) + powerOfTen(cleanExp)
         }
 
         return localeNumber(num, userLang, 10)
+    }
+
+    private fun fraction(top: String, bottom: String): String =
+        "<span class=\"frac_wrapper\"><span class=\"frac_top\">$top</span><span class=\"frac_bottom\">$bottom</span></span>"
+
+    private fun powerOfTen(exponent: String): String =
+        "<span class=\"pow10\">×⒑</span><span class=\"pow_top\">$exponent</span>"
+
+    private fun sexagesimal(num: Double): String {
+        // Split the absolute value so that -1.5 is -1°30′ and not -2°30′.
+        val hundredths = round(abs(num) * 3600.0 * 100.0).toLong()
+        val degrees = hundredths / 360_000
+        val minutes = hundredths % 360_000 / 6_000
+        val seconds = hundredths % 6_000 / 100.0
+        val secondsText = if (seconds % 1.0 == 0.0) seconds.toLong().toString() else seconds.toString()
+        val sign = if (num < 0 && hundredths != 0L) "-" else ""
+        return "$sign$degrees°$minutes′$secondsText‴"
     }
 
     private fun toExponential9(v: Double): Pair<String, String> {

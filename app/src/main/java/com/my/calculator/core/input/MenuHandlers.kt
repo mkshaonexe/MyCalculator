@@ -39,6 +39,7 @@ class ConstSelectHandler(
 
     init {
         updateDisplay()
+        context.onOpenTool?.invoke("CONSTANTS")
     }
 
     fun updateDisplay() {
@@ -162,17 +163,33 @@ class ModeSelectHandler(
         "key_5" to "EQN"
     )
 
+    private val toolMap = mapOf(
+        "key_3" to "STATISTICS",
+        "key_4" to "BASE_N",
+        "key_6" to "MATRIX",
+        "key_7" to "TABLE",
+        "key_8" to "VECTOR"
+    )
+
     init {
         updateDisplay()
     }
 
     fun updateDisplay() {
-        displayInput = "<span class='frac_top'>1:COMP&nbsp;&nbsp;&nbsp;2:CMPLX${EqnFormatter.LINE_BREAK}5:EQN</span>"
+        displayInput = "<span class='frac_top'>" + listOf(
+            "1:COMP&nbsp;&nbsp;&nbsp;2:CMPLX", "3:STAT&nbsp;&nbsp;&nbsp;4:BASE-N",
+            "5:EQN&nbsp;&nbsp;&nbsp;&nbsp;6:MATRIX", "7:TABLE&nbsp;&nbsp;8:VECTOR"
+        ).joinToString(EqnFormatter.LINE_BREAK) + "</span>"
         displayOutput = ""
     }
 
     override fun handle(inputCode: String) {
-        if (inputCode in calcModeMap) {
+        if (inputCode in toolMap) {
+            // These modes have their own screen; the calculator stays as it was underneath.
+            context.activeHandler = parentHandler
+            context.onOpenTool?.invoke(toolMap.getValue(inputCode))
+            return
+        } else if (inputCode in calcModeMap) {
             context.onSetCalcMode?.invoke(calcModeMap[inputCode]!!)
         } else if (inputCode == "key_ac" || inputCode == "key_mode") {
             context.activeHandler = parentHandler
@@ -192,10 +209,12 @@ class SetupSelectHandler(
         "key_4" to "Rad",
         "key_5" to "Gra",
         "key_6" to "Fix",
+        "key_7" to "Sci",
         "key_8" to "Norm"
     )
     private val subMenus = mapOf(
         "Fix" to "Fix 0~9?",
+        "Sci" to "Sci 0~9?",
         "Norm" to "Norm 1~2?"
     )
     private val subSetupMap = mapOf(
@@ -204,6 +223,7 @@ class SetupSelectHandler(
             "key_4" to "Fix_4", "key_5" to "Fix_5", "key_6" to "Fix_6", "key_7" to "Fix_7",
             "key_8" to "Fix_8", "key_9" to "Fix_9"
         ),
+        "Sci" to (0..9).associate { "key_$it" to "Sci_$it" },
         "Norm" to mapOf(
             "key_1" to "Norm_1", "key_2" to "Norm_2"
         )
@@ -219,10 +239,9 @@ class SetupSelectHandler(
             val parentKey = setupMap[inputHistory[0]] ?: ""
             "<span class='frac_top'>${subMenus[parentKey] ?: ""}</span>"
         } else {
-            val out = "1:______2:______<br>" +
-                    "3:Deg&nbsp;&nbsp;&nbsp;4:Rad<br>" +
+            val out = "3:Deg&nbsp;&nbsp;&nbsp;4:Rad<br>" +
                     "5:Gra&nbsp;&nbsp;&nbsp;6:Fix<br>" +
-                    "7:______8:Norm"
+                    "7:Sci&nbsp;&nbsp;&nbsp;8:Norm"
             "<span class='frac_top'>$out</span>"
         }
         displayOutput = ""

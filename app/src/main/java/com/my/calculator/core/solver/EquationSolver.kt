@@ -33,6 +33,9 @@ object EquationSolver {
             return SolveResult.Unsupported
         } catch (e: IllegalArgumentException) {
             return SolveResult.SyntaxError
+        } catch (e: ArithmeticException) {
+            // A constant part such as 1÷0 or 70! is out of range.
+            return SolveResult.Unsupported
         }
 
         val unknowns = polynomials.flatMapTo(mutableSetOf()) { it.variables }.sorted()

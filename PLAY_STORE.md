@@ -3,7 +3,7 @@
 ## Basic Info
 - **App name:** `My Calculator`
 - **Package ID (current in code):** `com.mycalculatorai`
-- **Version:** `1.0.1` (`versionCode = 2`)
+- **Version:** `1.0.3` (`versionCode = 4`)
 - **Category:** `Tools`
 - **Free or paid:** `Free`
 - **Contact email:** `hi@mkshaon.com`
@@ -17,10 +17,13 @@ My Calculator is a fast, clean, and free scientific calculator designed for ever
 
 Key features:
 - Classic scientific keypad with fractions, powers, roots, trigonometry, hyperbolic functions, logarithms, and complex numbers
-- Natural math display with decimal/fraction toggle (S⇔D)
-- Supports Deg, Rad, and Gra angle modes plus Fix/Norm rounding
-- Physical constants, memory keys (M+/M-/STO/RCL), and equation history
-- Point (3.14159) and comma (3,14159) decimal formats
+- Natural math display with exact answers (fractions, surds, π) and decimal toggle (S⇔D)
+- Integration, differentiation, CALC and SOLVE
+- Equation solver (EQN), statistics, number bases, matrix, vector, table and unit converter
+- History of solved and typed lines that can be restored and edited
+- Named list of 40 physical constants, memory keys (M+/M-/STO/RCL)
+- Deg, Rad and Gra angle modes; Fix, Sci and Norm display; point or comma decimals; optional digit separators
+- Bangla help page and a "Report a problem" button
 
 Privacy & simplicity:
 - 100% offline — zero Android permissions required

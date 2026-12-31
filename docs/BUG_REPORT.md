@@ -8,7 +8,20 @@
 | **Audience in scope** | Bangladeshi students, classes 9–10 and college (Science, Commerce, Arts) |
 | **Result** | **30 issues**: 8 calculation, 9 display, 13 feature and usability |
 
-No application code was changed. "Expected" behaviour follows the conventions of the Casio fx-991ES PLUS, which was not tested side by side.
+> **Status (1 January 2027):** the issues below were found in 1.0.2 and are addressed in **1.0.3**. The notes under "Fix status" list what is only partly done.
+
+## Fix status in 1.0.3
+
+All 30 items are fixed, with these limits:
+
+- BUG-16: the unrequested brackets are gone; the small "h" in `sinh` comes from the LCD font and remains.
+- BUG-28: the help page is in Bangla; the rest of the app is in English.
+- Error messages read `MATH ERR0R` / `SYNTAX ERR0R` because the LCD font has no capital O.
+- Still not verified: heat and battery use on a real phone, and TalkBack in actual use.
+
+---
+
+The report below is the original 1.0.2 review, when no code had been changed. "Expected" behaviour follows the conventions of the Casio fx-991ES PLUS, which was not tested side by side.
 
 **Severity:** 🔴 Critical (wrong or unusable result) · 🟠 High · 🟡 Medium · ⚪ Low
 

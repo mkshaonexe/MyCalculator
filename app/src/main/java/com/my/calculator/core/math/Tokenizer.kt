@@ -15,6 +15,8 @@ enum class TokenType {
     LBRACKET,
     RBRACKET,
     COMMA,
+    CHOOSE,
+    PERMUTE,
     EOF
 }
 
@@ -59,6 +61,8 @@ class Tokenizer(private val input: String) {
                 ch == '[' -> { pos++; tokens.add(Token(TokenType.LBRACKET, "[", position = startPos)) }
                 ch == ']' -> { pos++; tokens.add(Token(TokenType.RBRACKET, "]", position = startPos)) }
                 ch == ',' -> { pos++; tokens.add(Token(TokenType.COMMA, ",", position = startPos)) }
+                ch == '§' -> { pos++; tokens.add(Token(TokenType.CHOOSE, "§", position = startPos)) }
+                ch == '¤' -> { pos++; tokens.add(Token(TokenType.PERMUTE, "¤", position = startPos)) }
                 else -> {
                     throw IllegalArgumentException("Unexpected character '$ch' at position $pos in \"$input\"")
                 }
@@ -75,18 +79,15 @@ class Tokenizer(private val input: String) {
             pos++
             while (pos < input.length && input[pos].isDigit()) pos++
         }
+        // The ×10ˣ key: "e" must be followed by an exponent, otherwise the line is incomplete.
         if (pos < input.length && (input[pos] == 'e' || input[pos] == 'E')) {
-            val nextPos = pos + 1
-            if (nextPos < input.length && (input[nextPos].isDigit() || input[nextPos] == '+' || input[nextPos] == '-')) {
-                // If it's '+' or '-', make sure there's a digit after it
-                if ((input[nextPos] == '+' || input[nextPos] == '-') && (nextPos + 1 >= input.length || !input[nextPos + 1].isDigit())) {
-                    // Not a valid exponent
-                } else {
-                    pos++ // consume 'e'
-                    if (pos < input.length && (input[pos] == '+' || input[pos] == '-')) pos++
-                    while (pos < input.length && input[pos].isDigit()) pos++
-                }
+            var next = pos + 1
+            if (next < input.length && (input[next] == '+' || input[next] == '-')) next++
+            if (next >= input.length || !input[next].isDigit()) {
+                throw IllegalArgumentException("Missing exponent at position $pos")
             }
+            pos = next
+            while (pos < input.length && input[pos].isDigit()) pos++
         }
         val text = input.substring(start, pos)
         val value = text.toDoubleOrNull() ?: throw IllegalArgumentException("Invalid number '$text' at position $start")

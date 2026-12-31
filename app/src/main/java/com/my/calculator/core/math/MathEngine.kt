@@ -4,9 +4,15 @@ enum class CalcMode {
     COMP, CMPLX
 }
 
+/** [label] is spelled for the LCD font, which has no capital O: a zero stands in for it. */
+enum class ErrorKind(val label: String) {
+    MATH("MATH ERR0R"),
+    SYNTAX("SYNTAX ERR0R")
+}
+
 sealed interface EvalResult {
     data class Success(val value: MathValue) : EvalResult
-    object Error : EvalResult
+    data class Error(val kind: ErrorKind = ErrorKind.MATH) : EvalResult
 }
 
 object MathEngine {
@@ -19,7 +25,7 @@ object MathEngine {
     ): EvalResult {
         return try {
             val rewritten = SexagesimalRewriter.rewrite(exprString)
-            if (rewritten.contains("error")) return EvalResult.Error
+            if (rewritten.contains("error")) return EvalResult.Error(ErrorKind.SYNTAX)
 
             val processed = SubresProcessor.process(rewritten) { subExpr, subScope ->
                 val subResult = evaluateRaw(subExpr, scope + subScope, placeholders)
@@ -29,12 +35,16 @@ object MathEngine {
             val result = evaluateRaw(processed, scope, placeholders)
 
             if (isBadValue(result, calcMode)) {
-                EvalResult.Error
+                EvalResult.Error(ErrorKind.MATH)
             } else {
-                EvalResult.Success(result)
+                EvalResult.Success(CasioMath.checked(result))
             }
+        } catch (e: ArithmeticException) {
+            EvalResult.Error(ErrorKind.MATH)
+        } catch (e: IllegalArgumentException) {
+            EvalResult.Error(ErrorKind.SYNTAX)
         } catch (e: Throwable) {
-            EvalResult.Error
+            EvalResult.Error(ErrorKind.MATH)
         }
     }
 

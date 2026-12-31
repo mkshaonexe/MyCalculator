@@ -14,6 +14,13 @@ data class TreeBuildResult(
 
 object TreeBuilder {
 
+    /** Keys that open a function: label on screen and name in the engine. */
+    private val FUNCTION_KEYS = mapOf(
+        "key_pol" to ("Pol(" to "pol"),
+        "key_rec" to ("Rec(" to "rec"),
+        "key_abs" to ("Abs(" to "abs")
+    )
+
     fun build(
         history: List<String>,
         angleMode: String = "Deg",
@@ -208,8 +215,8 @@ object TreeBuilder {
                 }
                 inputCode == "key_sin_minus1" -> {
                     val fn = when (angleMode) {
-                        "Deg" -> "180/PI*asin("
-                        "Gra" -> "200/PI*asin("
+                        "Deg" -> "asind("
+                        "Gra" -> "asing("
                         else -> "asin("
                     }
                     val n = MathNode(NodeKind.BracketsOp, "sin<span class='pow_top'>-1</span>(", fn).apply {
@@ -223,8 +230,8 @@ object TreeBuilder {
                 }
                 inputCode == "key_cos_minus1" -> {
                     val fn = when (angleMode) {
-                        "Deg" -> "180/PI*acos("
-                        "Gra" -> "200/PI*acos("
+                        "Deg" -> "acosd("
+                        "Gra" -> "acosg("
                         else -> "acos("
                     }
                     val n = MathNode(NodeKind.BracketsOp, "cos<span class='pow_top'>-1</span>(", fn).apply {
@@ -238,8 +245,8 @@ object TreeBuilder {
                 }
                 inputCode == "key_tan_minus1" -> {
                     val fn = when (angleMode) {
-                        "Deg" -> "180/PI*atan("
-                        "Gra" -> "200/PI*atan("
+                        "Deg" -> "atand("
+                        "Gra" -> "atang("
                         else -> "atan("
                     }
                     val n = MathNode(NodeKind.BracketsOp, "tan<span class='pow_top'>-1</span>(", fn).apply {
@@ -375,7 +382,7 @@ object TreeBuilder {
                     newElements.add(n)
                     cursor = n
                 }
-                inputCode.startsWith("key_CONST") -> {
+                inputCode.startsWith("key_CONST_") -> {
                     val idx = inputCode.substring(10).toInt() - 1
                     val n = MathNode(NodeKind.Var, CONST_CHARS[idx], "").apply {
                         constIndex = idx
@@ -409,6 +416,63 @@ object TreeBuilder {
                     oldNeighbors[2]?.left = n
                     newElements.add(n)
                     cursor = n
+                }
+                inputCode in FUNCTION_KEYS -> {
+                    val (label, name) = FUNCTION_KEYS.getValue(inputCode)
+                    val suffix = if (inputCode == "key_abs") "" else when (angleMode) {
+                        "Deg" -> "d"
+                        "Gra" -> "g"
+                        else -> ""
+                    }
+                    val n = MathNode(NodeKind.BracketsOp, label, "$name$suffix(").apply {
+                        left = cursor
+                        right = oldNeighbors[2]
+                    }
+                    cursor.right = n
+                    oldNeighbors[2]?.left = n
+                    newElements.add(n)
+                    cursor = n
+                }
+                inputCode == "key_nCr" || inputCode == "key_nPr" || inputCode == "key_sep" || inputCode == "key_ran" -> {
+                    val n = when (inputCode) {
+                        "key_nCr" -> MathNode(NodeKind.MultiOp, "<b>C</b>", "§")
+                        "key_nPr" -> MathNode(NodeKind.MultiOp, "<b>P</b>", "¤")
+                        "key_sep" -> MathNode(NodeKind.AdditiveOp, if (userLang.startsWith("de")) ";" else ",", ",")
+                        else -> MathNode(NodeKind.Var, "Ran#", "ran()")
+                    }.apply {
+                        left = cursor
+                        right = oldNeighbors[2]
+                    }
+                    cursor.right = n
+                    oldNeighbors[2]?.left = n
+                    newElements.add(n)
+                    cursor = n
+                }
+                inputCode == "key_10x" -> {
+                    val powOp = MathNode(NodeKind.ContainerOp, "", "([").apply { left = cursor }
+                    val child0 = MathNode(NodeKind.Container, "<span class='pow_top'>", "][1]^[").apply {
+                        parent = powOp
+                        isLastContainer = false
+                    }
+                    val child1 = MathNode(NodeKind.Container, "</span>", "][1])").apply {
+                        parent = powOp
+                        isLastContainer = true
+                    }
+                    val ten = MathNode(NodeKind.Int, "10", "10")
+                    powOp.children = mutableListOf(child0, child1)
+                    cursor.right = powOp
+                    powOp.right = ten
+                    ten.left = powOp
+                    ten.right = child0
+                    child0.left = ten
+                    child0.right = child1
+                    child1.left = child0
+                    child1.right = oldNeighbors[2]
+                    oldNeighbors[2]?.left = child1
+
+                    newElements.add(powOp)
+                    newElements.add(ten)
+                    cursor = child0
                 }
                 inputCode == "key_frac" -> {
                     val (nextLeft, lastElement, firstElement) = getLeftBlock(cursor)
@@ -558,13 +622,17 @@ object TreeBuilder {
                 inputCode == "key_pown" || inputCode == "key_pow2" || inputCode == "key_pow3" ||
                 inputCode == "key_pow_minus1" || inputCode == "key_epow" -> {
                     val isPrefilled = inputCode != "key_pown"
-                    val asWritten = symbols.isNotEmpty() && inputCode != "key_epow"
+                    val asWritten = inputCode != "key_epow"
                     val (nextLeft, lastElement, firstElement) =
                         if (asWritten) getPowerBase(cursor) else getLeftBlock(cursor)
-                    // A lone letter or number needs no brackets around it: X², not (X)².
-                    val bare = asWritten && lastElement != null &&
-                        (lastElement === firstElement || firstElement!!.kind == NodeKind.Int) &&
-                        lastElement.kind in listOf(NodeKind.Var, NodeKind.Int)
+                    // A letter, a number or a bracket group needs no extra brackets: X², not (X)².
+                    // e^x takes no base from the line, so its e stands alone as well.
+                    val bare = inputCode == "key_epow" || lastElement != null && (
+                        (lastElement === firstElement && lastElement.kind == NodeKind.Var) ||
+                            (firstElement!!.kind == NodeKind.Int &&
+                                lastElement.kind in listOf(NodeKind.Int, NodeKind.PointOp)) ||
+                            (lastElement.kind == NodeKind.BracketsOp && firstElement.kind == NodeKind.BracketsClose)
+                        )
 
                     val powOp = MathNode(
                         NodeKind.ContainerOp,

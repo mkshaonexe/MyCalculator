@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.my.calculator.data.CalculatorSettings
+import com.my.calculator.ui.tools.reportIssue
 
 private val SheetBg = Color(0xFF1A1C26)
 private val SheetBorder = Color(0xFF2D3142)
@@ -70,13 +73,16 @@ fun SettingsSheet(
     onUpdatePreferDecimal: (Boolean) -> Unit,
     onUpdateDecimalFormat: (String) -> Unit,
     onOpenLicenses: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onUpdateVibrate: (Boolean) -> Unit,
+    onUpdateDigitGrouping: (String) -> Unit,
+    onOpenTool: (Tool) -> Unit
 ) {
     val context = LocalContext.current
     val versionName = remember {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        }.getOrNull() ?: "1.0.2"
+        }.getOrNull() ?: "1.0.3"
     }
 
     Dialog(
@@ -94,7 +100,9 @@ fun SettingsSheet(
                 .fillMaxWidth(0.84f)
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
                 // Header: Title + Version badge + Compact Close button
                 Row(
@@ -205,6 +213,81 @@ fun SettingsSheet(
                         checked = settings.preferDecimal,
                         onToggle = { onUpdatePreferDecimal(!settings.preferDecimal) }
                     )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(CardBg)
+                ) {
+                    CompactSwitchRow(
+                        title = "Key vibration",
+                        checked = settings.vibrate,
+                        onToggle = { onUpdateVibrate(!settings.vibrate) }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text("DIGIT SEPARATOR (RESULTS)", color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(SegmentTrack)
+                        .padding(3.dp)
+                ) {
+                    listOf("off" to "Off", "thousand" to "1,234,567", "lakh" to "12,34,567").forEach { (value, label) ->
+                        SegmentOption(
+                            label = label,
+                            selected = settings.digitGrouping == value,
+                            onClick = { onUpdateDigitGrouping(value) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text("TOOLS", color = TextMuted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(4.dp))
+                Tool.entries.chunked(3).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        row.forEach { tool ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(34.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(CardBg)
+                                    .clickable(role = Role.Button) { onOpenTool(tool) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(tool.title, color = TextPrimary, fontSize = 11.5.sp, maxLines = 1)
+                            }
+                        }
+                        repeat(3 - row.size) { Spacer(modifier = Modifier.weight(1f)) }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(SegmentActive)
+                        .clickable(role = Role.Button) { reportIssue(context) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Report a problem / request a feature", color = TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
